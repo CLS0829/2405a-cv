@@ -1,0 +1,2 @@
+﻿case_id,input_path,gt_label,pred_label,ng_prob,confidence
+D03_GT_0019,datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_150.jpeg,NG,OK,0.07754867523908615,0.9224513173103333

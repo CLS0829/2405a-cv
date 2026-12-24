@@ -1,0 +1,4 @@
+﻿case_id,input_path,gt_label,pred_label,ng_prob,confidence
+D03_TEST_0080,datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_150.jpeg,NG,OK,0.07754867523908615,0.9224513173103333
+D03_TEST_0122,datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_1591.jpeg,NG,OK,0.09957469999790192,0.9004253149032593
+D03_TEST_0185,datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_2102.jpeg,NG,OK,0.25138136744499207,0.7486186623573303

@@ -23,6 +23,9 @@ datasets/*/raw/*
 !datasets/*/raw/.gitkeep
 datasets/*/processed/*
 !datasets/*/processed/.gitkeep
+# 质检全量清单/重复表为文本证据，放行 CSV/JSON；媒体仍由下方扩展名规则忽略
+!datasets/*/processed/*.csv
+!datasets/*/processed/*.json
 datasets/*/splits/images/
 datasets/**/*.jpg
 datasets/**/*.jpeg
@@ -55,6 +58,11 @@ experiments/**/*.pt
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+
+# ===== 本地数据库（运行时生成，不入库） =====
+*.db
+*.sqlite
+*.sqlite3
 
 # ===== Secrets / 本地配置 =====
 .env

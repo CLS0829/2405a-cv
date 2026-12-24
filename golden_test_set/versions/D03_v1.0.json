@@ -1,0 +1,27 @@
+{
+  "golden_set": "D03_Casting",
+  "version": "v1.0",
+  "dataset_version": "v1.0",
+  "created_at": "2026-12-24T10:22:53",
+  "source_split": "official test（不参与训练）",
+  "size": 100,
+  "label_distribution": {
+    "NG": 70,
+    "OK": 30
+  },
+  "sampling_seed": 20261224,
+  "stratified": true,
+  "gt_basis": "Kaggle 官方 ok_front/def_front 目录标签",
+  "excluded_train_duplicate_md5": 64,
+  "human_review": {
+    "status": "pending",
+    "required_min_audit_ratio": 0.2,
+    "suggested_audit_count": 20,
+    "audited_count": 0,
+    "review_csv": "golden_test_set/review/D03_human_review.csv"
+  },
+  "files": {
+    "cases": "golden_test_set/D03_Casting/cases.jsonl",
+    "manifest": "golden_test_set/manifest.jsonl"
+  }
+}

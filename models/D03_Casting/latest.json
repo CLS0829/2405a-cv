@@ -1,0 +1,8 @@
+{
+  "model_version": "resnet18-d03-v0.1.0",
+  "weights": "models/D03_Casting/resnet18-d03-v0.1.0.pt",
+  "class_map": "models/D03_Casting/class_map.json",
+  "best_epoch": 1,
+  "best_val_f1": 0.9928825622775801,
+  "updated_at": "2026-12-24T10:22:34"
+}
