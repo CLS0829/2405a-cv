@@ -90,3 +90,22 @@ def test_d01_predict_not_implemented_not_fake(client):
     r = client.post("/api/predict/path",
                     json={"dataset_id": "D01", "input_path": "x.jpg"})
     assert r.status_code == 501
+
+
+def test_frontend_pages_served(client):
+    # 五个工作台页面由后端静态托管，且标题正确（侧栏由 JS 注入，故校验 <title>）
+    for path in ["/", "/index.html", "/datasets.html", "/inference.html",
+                 "/analysis.html", "/evaluation.html"]:
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert "工业质检" in r.text, path
+
+
+def test_prediction_files_api_shape(client):
+    # 批量预测批次接口返回列表（本机可能有真实 CSV，测试只约束结构与安全校验）
+    r = client.get("/api/prediction-files")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+    bad = client.get("/api/prediction-rows", params={"file": "../etc/passwd"})
+    assert bad.status_code in (400, 404)

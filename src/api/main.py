@@ -13,22 +13,26 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 import uuid
+from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
 from ..common import db
 from ..common.config import load_config, resolve_project_path
 from ..common.logging_utils import get_logger
-from ..common.paths import (DATA_VERSIONS_DIR, FRONTEND_DIR, GOLDEN_DIR,
-                            PROJECT_ROOT, dataset_dir)
+from ..common.paths import (BADCASES_DIR, DATASETS_DIR, DATA_VERSIONS_DIR,
+                            EXPERIMENTS_DIR, FRONTEND_DIR, GOLDEN_DIR,
+                            REPORTS_DIR, PROJECT_ROOT, dataset_dir)
 from ..vision.predict_d03 import D03Predictor, ModelNotFoundError
 from .schemas import BatchTaskRequest, PathPredictRequest
 
@@ -53,6 +57,8 @@ def on_startup() -> None:
     db.init_db()
     _sync_datasets()
     _sync_models()
+    _sync_evaluations()
+    _sync_badcases()
     logger.info("API 启动完成，数据库: %s", db.DB_PATH)
 
 
@@ -68,7 +74,9 @@ def _sync_datasets() -> None:
             version = manifest.get("version", version)
             stats = manifest.get("stats", {})
         raw = dataset_dir(did) / "raw"
-        has_raw = raw.exists() and any(raw.rglob("*"))
+        # 仅当存在 .gitkeep 之外的真实文件时才算“有原始数据”
+        has_raw = raw.exists() and any(
+            p.is_file() and p.name != ".gitkeep" for p in raw.rglob("*"))
         status = "ready" if manifest else ("raw_present" if has_raw else "no_data")
         db.upsert("datasets", "dataset_id", did, {
             "version": version, "name": name, "status": status,
@@ -97,6 +105,84 @@ def _sync_models() -> None:
             })
 
 
+_RUN_RE = re.compile(r"^D03_(test_clean|test|golden)_(.+?)_(\d{8}_\d{6})$")
+METRICS_DIR = REPORTS_DIR / "metrics"
+PRED_DIR = EXPERIMENTS_DIR / "predictions"
+BADCASE_LIB = BADCASES_DIR / "D03" / "badcase_records.jsonl"
+
+
+def _parse_run_stem(stem: str):
+    """从 D03_{source}_{model_version}_{YYYYMMDD_HHMMSS} 文件名解析三段。"""
+    m = _RUN_RE.match(stem)
+    if not m:
+        return None
+    return m.group(1), m.group(2), m.group(3)
+
+
+def _sync_evaluations() -> None:
+    """把 CLI/批量评测落盘的 metrics JSON 幂等同步到 evaluations 表。"""
+    if not METRICS_DIR.exists():
+        return
+    for mf in sorted(METRICS_DIR.glob("D03_*.json")):
+        parsed = _parse_run_stem(mf.stem)
+        if not parsed:
+            continue
+        source, model_version, run_id = parsed
+        try:
+            metrics = json.loads(mf.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            continue
+        report_rel = f"reports/D03_evaluation_{source}_{model_version}_{run_id}.md"
+        pred_rel = f"experiments/predictions/D03_{source}_{model_version}_{run_id}.csv"
+        if not (PROJECT_ROOT / report_rel).exists():
+            report_rel = ""
+        if not (PROJECT_ROOT / pred_rel).exists():
+            pred_rel = ""
+        created = datetime.fromtimestamp(mf.stat().st_mtime).isoformat(timespec="seconds")
+        db.upsert("evaluations", "eval_id", run_id, {
+            "dataset_id": "D03", "model_version": model_version, "source": source,
+            "metrics_json": metrics, "predictions_csv": pred_rel,
+            "report_path": report_rel, "created_at": created,
+        })
+
+
+def _upsert_badcase(rec: dict) -> None:
+    """按 (model_version, case_id, badcase_id) 复合业务键幂等写入 Badcase。"""
+    mv = rec.get("model_version", "")
+    cid = rec.get("case_id", "")
+    bid = rec.get("badcase_id", "")
+    created = rec.get("created_at", db.now())
+    problem_type = rec.get("problem_type", "")
+    existing = db.query(
+        "SELECT id FROM badcases WHERE model_version=? AND case_id=? AND badcase_id=?",
+        (mv, cid, bid))
+    conn = db.get_conn()
+    if existing:
+        conn.execute(
+            "UPDATE badcases SET problem_type=?, record_json=?, created_at=? WHERE id=?",
+            (problem_type, json.dumps(rec, ensure_ascii=False), created,
+             existing[0]["id"]))
+    else:
+        conn.execute(
+            "INSERT INTO badcases (badcase_id,dataset_id,case_id,problem_type,"
+            "model_version,record_json,created_at) VALUES (?,?,?,?,?,?,?)",
+            (bid, rec.get("dataset_id", "D03"), cid, problem_type, mv,
+             json.dumps(rec, ensure_ascii=False), created))
+    conn.commit()
+
+
+def _sync_badcases() -> None:
+    if not BADCASE_LIB.exists():
+        return
+    for line in BADCASE_LIB.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            _upsert_badcase(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+
+
 def _get_predictor(model_version: Optional[str]) -> D03Predictor:
     key = model_version or "__latest__"
     with _predictor_lock:
@@ -108,6 +194,11 @@ def _get_predictor(model_version: Optional[str]) -> D03Predictor:
 # --------------------------------------------------------------------------- #
 # 基础查询
 # --------------------------------------------------------------------------- #
+@app.get("/favicon.ico")
+def favicon():
+    return Response(status_code=204)
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "time": db.now()}
@@ -175,6 +266,54 @@ def trace_predictions(case_id: Optional[str] = None, model_version: Optional[str
         sql += " AND p.model_version=?"; args.append(model_version)
     sql += " ORDER BY p.id DESC LIMIT ?"; args.append(limit)
     return db.query(sql, tuple(args))
+
+
+# --------------------------------------------------------------------------- #
+# 批量预测明细（评测落盘 CSV，可复算）—— 结果分析页
+# --------------------------------------------------------------------------- #
+@app.get("/api/prediction-files")
+def list_prediction_files():
+    if not PRED_DIR.exists():
+        return []
+    out = []
+    for f in sorted(PRED_DIR.glob("*.csv"), key=lambda p: p.stat().st_mtime, reverse=True):
+        item = {
+            "file": f.name,
+            "size_kb": round(f.stat().st_size / 1024, 1),
+            "mtime": datetime.fromtimestamp(f.stat().st_mtime).isoformat(timespec="seconds"),
+        }
+        parsed = _parse_run_stem(f.stem)
+        if parsed:
+            item["source"], item["model_version"], item["run_id"] = parsed
+        out.append(item)
+    return out
+
+
+@app.get("/api/prediction-rows")
+def prediction_rows(file: str, incorrect_only: bool = False, limit: int = 2000):
+    # 只允许读取预测目录下的单层 CSV，杜绝路径穿越
+    safe_name = Path(file).name
+    if safe_name != file or not safe_name.lower().endswith(".csv"):
+        raise HTTPException(400, "非法文件名")
+    fp = PRED_DIR / safe_name
+    if not fp.exists():
+        raise HTTPException(404, f"预测文件不存在: {safe_name}")
+    try:
+        df = pd.read_csv(fp)
+    except Exception as e:
+        raise HTTPException(500, f"读取预测 CSV 失败: {e}")
+
+    total = len(df)
+    incorrect = 0
+    if "correct" in df.columns:
+        correct_str = df["correct"].astype(str).str.lower()
+        incorrect = int((correct_str == "false").sum())
+        if incorrect_only:
+            df = df[correct_str == "false"]
+    df = df.head(max(1, min(int(limit), 10000)))
+    rows = json.loads(df.to_json(orient="records", force_ascii=False))
+    return {"file": safe_name, "total": total, "incorrect": incorrect,
+            "returned": len(rows), "rows": rows}
 
 
 # --------------------------------------------------------------------------- #
@@ -280,21 +419,8 @@ def _run_batch(task_id: str, dataset_id: str, model_version: Optional[str], sour
             "predictions_csv": result["predictions_csv"],
             "report_path": result["report_path"], "created_at": db.now(),
         })
-        # Badcase 入库
-        bc_file = PROJECT_ROOT / "badcases" / "D03" / "badcase_records.jsonl"
-        if bc_file.exists():
-            for line in bc_file.read_text(encoding="utf-8").splitlines():
-                try:
-                    r = json.loads(line)
-                    if r.get("model_version") == result["model_version"]:
-                        db.upsert("badcases", "badcase_id", r["badcase_id"], {
-                            "dataset_id": "D03", "case_id": r["case_id"],
-                            "problem_type": r["problem_type"],
-                            "model_version": r["model_version"],
-                            "record_json": r, "created_at": r["created_at"],
-                        })
-                except json.JSONDecodeError:
-                    continue
+        # Badcase 幂等入库（CLI 与 API 共用同一份 jsonl 总库）
+        _sync_badcases()
         db.update_task(task_id, "success", result=result)
     except ModelNotFoundError as e:
         logger.warning("任务 %s 模型缺失: %s", task_id, e)
@@ -313,7 +439,22 @@ def get_task(task_id: str):
 
 
 # --------------------------------------------------------------------------- #
-# 前端静态页（最后挂载，避免覆盖 /api）
+# 评测产物只读静态资源（混淆矩阵、Badcase 证据图、预测 CSV、数据集原图）
+# 仅绑定本机回环使用；StaticFiles 不开放目录列举，只能按精确相对路径访问。
+# --------------------------------------------------------------------------- #
+_ARTIFACT_MOUNTS = {
+    "/art/reports": REPORTS_DIR,
+    "/art/badcases": BADCASES_DIR,
+    "/art/datasets": DATASETS_DIR,
+    "/art/experiments": EXPERIMENTS_DIR,
+}
+for _url, _dir in _ARTIFACT_MOUNTS.items():
+    if _dir.exists():
+        app.mount(_url, StaticFiles(directory=str(_dir)), name=f"art{_url}")
+
+
+# --------------------------------------------------------------------------- #
+# 前端静态页（最后挂载，避免覆盖 /api 与 /art）
 # --------------------------------------------------------------------------- #
 if FRONTEND_DIR.exists() and any(FRONTEND_DIR.iterdir()):
     app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
