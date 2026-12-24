@@ -68,20 +68,44 @@ def _split_from_path(path: Path) -> str:
     return "unknown"
 
 
-def _group_id(filename: str, pattern: str) -> str:
-    """提取“原始样本组 id”。
+def resolve_scan_root(raw_dir: Path, source_subdir: str | None = None) -> Path:
+    """确定真正参与划分的数据根目录。
 
-    增强文件名形如 cast_def_0_2930.jpeg：cast_def_0 是原始图，2930 是增强序号，
-    同一原始图的多个增强副本必须落在同一个集合。匹配不到时退化为文件主干，
-    保守地不与其他文件合并。
+    优先使用配置指定的 source_subdir；否则在 raw 下寻找“同时含有 train/ 与 test/
+    子目录”的目录（兼容压缩包多层嵌套）。都找不到时退回 raw 本身。
     """
-    stem = Path(filename).stem
-    m = re.match(pattern, stem)
-    if m:
-        return m.group(1)
-    # 再尝试去掉末尾增强序号 _0/_1 ...（兼容未写进配置正则的情况）
-    m2 = re.match(r"^(cast_(?:def|ok)_\d+)(?:_\d+)?$", stem)
-    return m2.group(1) if m2 else stem
+    raw_dir = Path(raw_dir)
+    if source_subdir:
+        cand = raw_dir / source_subdir
+        if cand.exists():
+            return cand
+        logger.warning("指定 source_subdir 不存在: %s，改为自动探测。", cand)
+
+    for d in raw_dir.rglob("*"):
+        if d.is_dir() and (d / "train").is_dir() and (d / "test").is_dir():
+            return d
+    return raw_dir
+
+
+def _group_id(filename: str, pattern: str | None = None,
+              unique_key: str | None = None, method: str = "unique") -> str:
+    """提取样本组 id，用于“同组不跨集合”的分组划分。
+
+    - method="regex" 且提供 pattern：用正则捕获组提取同源 id；
+    - method="unique"（D03 默认）：每张图视为独立样本，使用包含 split/类别的
+      相对路径作为唯一键，避免 train/test 同名文件被错误并组或误报泄漏。
+
+    注意：D03 的 cast_def_0_1000.jpeg 无法从文件名还原增强同源关系，
+    因此不能想当然地用前缀分组（那会把同一类别全部并成一组）。
+    """
+    if method == "regex" and pattern:
+        # pattern 按完整文件名（含扩展名）编写，直接匹配 filename
+        m = re.match(pattern, filename)
+        if m:
+            return m.group(1)
+    if unique_key is not None:
+        return unique_key.replace("\\", "/")
+    return Path(filename).stem
 
 
 def _md5_of_file(path: Path, chunk: int = 1 << 20) -> str:
@@ -95,8 +119,9 @@ def _md5_of_file(path: Path, chunk: int = 1 << 20) -> str:
     return h.hexdigest()
 
 
-def scan_raw(raw_dir, group_pattern: str, compute_hash: bool = True) -> pd.DataFrame:
-    """扫描 raw 目录，逐图校验可读性并生成样本记录表。
+def scan_raw(raw_dir, group_pattern: str | None = None,
+             group_method: str = "unique", compute_hash: bool = True) -> pd.DataFrame:
+    """扫描数据根目录，逐图校验可读性并生成样本记录表。
 
     参数刻意与配置解耦，方便单元测试传入临时目录。
     """
@@ -145,7 +170,8 @@ def scan_raw(raw_dir, group_pattern: str, compute_hash: bool = True) -> pd.DataF
             "source_split": split_src,
             "label": label_name,
             "label_idx": label_idx,
-            "group_id": _group_id(p.name, group_pattern),
+            "group_id": _group_id(p.name, group_pattern,
+                                  unique_key=str(rel), method=group_method),
             "width": width,
             "height": height,
             "mode": mode,
@@ -237,7 +263,8 @@ def check_group_leakage(df: pd.DataFrame) -> Dict[str, int]:
 
 
 def build_quality_report(df: pd.DataFrame, dup: pd.DataFrame, split_counts: dict,
-                        group_counts: dict, cfg: dict, out_md: Path) -> dict:
+                        group_counts: dict, cfg: dict, out_md: Path,
+                        raw_total: int | None = None) -> dict:
     total = len(df)
     label_split = pd.crosstab(df["split"], df["label"]).to_dict()
     size_counter = Counter(
@@ -259,6 +286,9 @@ def build_quality_report(df: pd.DataFrame, dup: pd.DataFrame, split_counts: dict
         "top_sizes": dict(size_counter.most_common(5)),
         "modes": df["mode"].value_counts(dropna=False).to_dict(),
         "seed": cfg["split"]["seed"],
+        "group_method": cfg["dataset"].get("group_method", "unique"),
+        "raw_total_images": raw_total if raw_total is not None else len(df),
+        "used_images": len(df),
     }
 
     lines = [
@@ -289,10 +319,23 @@ def build_quality_report(df: pd.DataFrame, dup: pd.DataFrame, split_counts: dict
         f"- 常见尺寸：{stats['top_sizes']}",
         f"- 色彩模式：{stats['modes']}",
         "",
-        "## 防泄漏检查",
-        "- 按原始样本组 group_id 划分，train/val/test 无共同 group：**通过**"
-        if stats["corrupt_images"] == 0 else
-        "- 存在损坏图片，已在样本清单标记 corrupt=true，训练 Dataset 会跳过并记录。",
+        "## 划分与泄漏说明",
+        (
+            "- 官方 test 独立保留；val 从官方 train 内按类别分层随机划分，种子固定可复现。\n"
+            + (
+                "- group_method=unique：该数据集文件名无法还原增强同源关系，"
+                "已用“split/类别/文件名”相对路径作为唯一键，不存在同一文件跨集合；"
+                "但无法仅凭文件名识别增强副本级相似泄漏，因此模型优劣以独立官方 test 为准，"
+                "val 仅用于早停。\n"
+                if cfg["dataset"].get("group_method") == "unique"
+                else "- 按样本组 group_id 划分，train/val/test 无共同 group。\n"
+            )
+            + (
+                f"- 检测到 {stats['corrupt_images']} 张损坏图片，已标记 corrupt=true，训练自动跳过。"
+                if stats["corrupt_images"]
+                else "- 未发现损坏图片。"
+            )
+        ),
         "",
         "## 说明",
         "- 本数据集标签仅为 OK/NG 图像级分类标签，不含划痕/裂纹等精细缺陷框，"
@@ -308,15 +351,27 @@ def build_quality_report(df: pd.DataFrame, dup: pd.DataFrame, split_counts: dict
 def prepare(cfg_path: str = "d03_casting.yaml") -> dict:
     """一键执行：扫描 -> 质检 -> 分组划分 -> 落 CSV/清单/报告。"""
     cfg = load_config(cfg_path)
+    ds_cfg = cfg["dataset"]
     paths = {
-        "splits": resolve_project_path(cfg["dataset"]["splits_dir"]),
-        "processed": resolve_project_path(cfg["dataset"]["processed_dir"]),
+        "splits": resolve_project_path(ds_cfg["splits_dir"]),
+        "processed": resolve_project_path(ds_cfg["processed_dir"]),
     }
     for p in paths.values():
         ensure_dir(p)
 
-    df = scan_raw(resolve_project_path(cfg["dataset"]["raw_dir"]),
-                  cfg["dataset"]["group_regex"])
+    raw_root = resolve_project_path(ds_cfg["raw_dir"])
+    scan_root = resolve_scan_root(raw_root, ds_cfg.get("source_subdir"))
+    group_method = ds_cfg.get("group_method", "unique")
+    logger.info("数据扫描根目录: %s（group_method=%s）", scan_root, group_method)
+
+    # raw 下可能并存多个版本（如 512x512 原始子集），只采用 scan_root，
+    # 其余原样保留、不删除，通过数量对比在 manifest/报告中可追溯。
+    raw_total = sum(
+        1 for p in raw_root.rglob("*")
+        if p.is_file() and p.suffix.lower() in IMAGE_EXTS
+    )
+
+    df = scan_raw(scan_root, ds_cfg.get("group_regex"), group_method)
     dup = find_duplicates(df)
 
     df = group_aware_split(df, cfg["split"]["seed"], cfg["split"]["val_ratio_from_train"])
@@ -336,7 +391,7 @@ def prepare(cfg_path: str = "d03_casting.yaml") -> dict:
 
     report_path = resolve_project_path(cfg["evaluation"]["reports_dir"]) / "data_quality_D03_v1.0.md"
     stats = build_quality_report(df, dup, df["split"].value_counts().to_dict(),
-                                  group_counts, cfg, report_path)
+                                  group_counts, cfg, report_path, raw_total=raw_total)
 
     # 数据集清单 + 版本（工单 1.2 第6步）
     ensure_dir(DATA_VERSIONS_DIR)
@@ -345,12 +400,20 @@ def prepare(cfg_path: str = "d03_casting.yaml") -> dict:
         "dataset_name": cfg["dataset"]["name"],
         "version": cfg["dataset"]["version"],
         "created_at": stats["generated_at"],
-        "raw_dir": cfg["dataset"]["raw_dir"],
+        "raw_dir": ds_cfg["raw_dir"],
+        "scan_subdir": str(scan_root.relative_to(raw_root)).replace("\\", "/")
+        if scan_root != raw_root else ".",
+        "raw_total_images": raw_total,
+        "excluded_note": (
+            "raw 下可能并存未采用版本（如 casting_512x512 原始子集），"
+            "原样保留但不参与本次划分，避免与官方 train/test 版本重复或泄漏。"
+        ),
         "source": "Kaggle: casting product image data for quality inspection (Ravirajsinh Dabhi)",
-        "label_map": cfg["dataset"]["class_to_idx"],
-        "image_size": cfg["dataset"]["image_size"],
+        "label_map": ds_cfg["class_to_idx"],
+        "image_size": ds_cfg["image_size"],
         "split_seed": cfg["split"]["seed"],
-        "split_group_aware": True,
+        "group_method": group_method,
+        "split_group_aware": group_method == "regex",
         "stats": stats,
         "files": {
             "all_samples": "datasets/D03_Casting/processed/all_samples.csv",

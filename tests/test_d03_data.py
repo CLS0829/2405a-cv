@@ -33,11 +33,18 @@ def _make_img(path: Path, color=(120, 120, 120), size=(64, 64)):
     Image.new("RGB", size, color).save(path)
 
 
-def test_group_id_merges_augmented_copies():
-    assert _group_id("cast_def_0_2930.jpeg", GROUP_RE) == "cast_def_0"
-    assert _group_id("cast_ok_10_0.jpeg", GROUP_RE) == "cast_ok_10"
-    # 未增强的原始命名退化为文件主干，不与别的样本错误合并
-    assert _group_id("cast_def_7.jpeg", GROUP_RE) == "cast_def_7"
+def test_group_id_modes():
+    # regex 模式：仅当正则确实能捕获“同源组”时才归并
+    assert _group_id("cast_def_0_2930.jpeg", GROUP_RE, method="regex") == "cast_def_0"
+    assert _group_id("cast_ok_10_0.jpeg", GROUP_RE, method="regex") == "cast_ok_10"
+
+    # unique 模式（D03 真实文件名无法还原同源关系时的默认策略）：
+    # 用含 split/类别的相对路径作唯一键，train/test 同名文件不会被错误并组
+    k_train = "datasets/D03/raw/casting_data/train/def_front/cast_def_0_0.jpeg"
+    k_test = "datasets/D03/raw/casting_data/test/def_front/cast_def_0_0.jpeg"
+    assert _group_id("cast_def_0_0.jpeg", unique_key=k_train) == k_train
+    assert _group_id("cast_def_0_0.jpeg", unique_key=k_test) == k_test
+    assert k_train != k_test
 
 
 def test_label_and_split_parse(tmp_path):
@@ -63,7 +70,7 @@ def test_scan_marks_corrupt_and_missing_label_without_crash(tmp_path):
     # 标签目录无法识别
     _make_img(tmp_path / "train" / "unknown_dir" / "cast_x_3_0.jpeg")
 
-    df = scan_raw(tmp_path, GROUP_RE, compute_hash=False)
+    df = scan_raw(tmp_path, compute_hash=False)
     assert len(df) == 3
     by_name = df.set_index("filename")
     assert bool(by_name.loc["cast_def_2_0.jpeg", "corrupt"]) is True

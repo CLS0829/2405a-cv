@@ -41,6 +41,18 @@ def build_golden(config_name: str = "d03_casting.yaml") -> dict:
     df = pd.read_csv(test_csv)
     df = df[(~df["corrupt"].fillna(False)) & (df["label"].isin(["OK", "NG"]))]
 
+    # 排除与开发集（train∪val，val 参与早停）内容完全重复的泄漏样本
+    excluded_leak = 0
+    dev_md5 = set()
+    for name in ("train.csv", "val.csv"):
+        p = splits_dir / name
+        if p.exists():
+            dev_md5 |= set(pd.read_csv(p)["md5"].dropna())
+    if dev_md5 and "md5" in df.columns:
+        before = len(df)
+        df = df[~df["md5"].isin(dev_md5)]
+        excluded_leak = before - len(df)
+
     target = int(cfg["golden"]["target_size"])
     seed = int(cfg["golden"]["seed"])
     total_available = len(df)
@@ -149,6 +161,7 @@ def build_golden(config_name: str = "d03_casting.yaml") -> dict:
         "sampling_seed": seed,
         "stratified": True,
         "gt_basis": "Kaggle 官方 ok_front/def_front 目录标签",
+        "excluded_train_duplicate_md5": excluded_leak,
         "human_review": {
             "status": "pending",
             "required_min_audit_ratio": AUDIT_RATIO,
@@ -172,6 +185,7 @@ def build_golden(config_name: str = "d03_casting.yaml") -> dict:
         f"- 样本量：{len(cases)}（OK={label_dist.get('OK', 0)}, "
         f"NG={label_dist.get('NG', 0)}），来自官方 test 分层抽样，种子 {seed}。\n"
         "- 标签来源：Kaggle 官方目录标签；review_status=pending_human_review。\n"
+        f"- 泄漏控制：排除 {excluded_leak} 条与训练集 MD5 完全相同的样本。\n"
         f"- 待办：人工至少抽检 {len(audit_ids)} 条（20%）并在 "
         "`golden_test_set/review/D03_human_review.csv` 填写审核结论；"
         "审核完成前不得在报告中声称“Golden 标签已全部人工核验”。\n"

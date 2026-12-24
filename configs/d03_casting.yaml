@@ -7,8 +7,17 @@ dataset:
   version: v1.0
   # 原始压缩包解压后的根目录(包含 train/ test/), 由下载脚本/人工放置
   raw_dir: datasets/D03_Casting/raw
+  # 压缩包同时含 7348 张增强版(casting_data, 带官方 train/test)与
+  # 1300 张 512x512 原始版(casting_512x512)。只采用前者，避免两版本重复/泄漏；
+  # 留空则自动探测“同时含 train/test 子目录”的目录。
+  source_subdir: "casting_data/casting_data"
   processed_dir: datasets/D03_Casting/processed
   splits_dir: datasets/D03_Casting/splits
+  # 该数据集文件名 cast_def_0_1000.jpeg 中第二段是类别占位、第三段是全局编号，
+  # 无法据此还原增强同源关系。group_method=unique 时每张图作为独立样本，
+  # val 采用固定种子分层随机划分；潜在增强相似性风险在质量报告中如实说明。
+  group_method: unique   # unique | regex
+  group_regex: null      # group_method=regex 时使用，例如 ^(cast_\w+_\d+)_\d+$
   # 工单01: 标签只有 OK/NG, 不能当作多类别缺陷检测
   class_to_idx:
     ok_front: 0      # OK 正常铸件
