@@ -1,0 +1,65 @@
+# D03 水泵叶轮铸件外观 OK/NG 分类基线配置
+# 所有路径相对项目根目录; 复现实验时由 src.common.config 统一加载。
+
+dataset:
+  id: D03
+  name: casting_product_image_data
+  version: v1.0
+  # 原始压缩包解压后的根目录(包含 train/ test/), 由下载脚本/人工放置
+  raw_dir: datasets/D03_Casting/raw
+  processed_dir: datasets/D03_Casting/processed
+  splits_dir: datasets/D03_Casting/splits
+  # 工单01: 标签只有 OK/NG, 不能当作多类别缺陷检测
+  class_to_idx:
+    ok_front: 0      # OK 正常铸件
+    def_front: 1     # NG 缺陷铸件
+  idx_to_label:
+    0: OK
+    1: NG
+  image_size: 224
+  center_crop: 224
+  # ImageNet 归一化(迁移学习)
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+  # 增强版文件名形如 cast_def_0_2930.jpeg / cast_ok_0_101.jpeg,
+  # 最后一段是增强序号; 按"原始基础id"分组, 防止同一原图的增强副本跨 train/val/test 泄漏
+  group_regex: '^(cast_(?:def|ok)_\d+)_\d+\.(?:jpe?g|png)$'
+
+split:
+  seed: 42
+  # 源数据自带 train/test; 再从 train 按组划分 val
+  val_ratio_from_train: 0.15
+  test_source: source_test   # 保留官方 test 作为最终测试, 不参与训练
+  group_aware: true
+
+golden:
+  dir: golden_test_set/D03_Casting
+  target_size: 100          # 工单建议首版最低 100; 不足时如实记录, 不复制凑数
+  seed: 20261224
+
+model:
+  name: resnet18
+  version: resnet18-d03-v0.1.0
+  pretrained: true
+  num_classes: 2
+  weights_dir: models/D03_Casting
+
+train:
+  epochs: 12
+  batch_size: 64
+  lr: 0.001
+  weight_decay: 0.0001
+  num_workers: 4
+  device: cuda
+  # 类别不均衡时的加权交叉熵(按训练集统计自动计算, 此处仅开关)
+  class_balanced_loss: true
+  early_stop_patience: 4
+
+inference:
+  threshold_ng: 0.5         # NG 概率阈值; 阈值调整需在报告中记录对照
+
+evaluation:
+  metrics: [accuracy, precision, recall, f1, confusion_matrix]
+  average: binary           # 以 NG(正类=1) 计算 precision/recall/F1
+  reports_dir: reports
+  predictions_dir: experiments/predictions

@@ -1,0 +1,69 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# ===== Model weights (大权重独立存储, 不入库) =====
+*.pt
+*.pth
+*.onnx
+*.engine
+*.faiss
+*.pkl
+*.ckpt
+*.safetensors
+
+# ===== Dataset 原始/处理后大文件 (保留目录与 .gitkeep, 忽略内容) =====
+datasets/*/raw/*
+!datasets/*/raw/.gitkeep
+datasets/*/processed/*
+!datasets/*/processed/.gitkeep
+datasets/*/splits/images/
+datasets/**/*.jpg
+datasets/**/*.jpeg
+datasets/**/*.png
+datasets/**/*.wav
+datasets/**/*.mp3
+datasets/**/*.zip
+datasets/**/*.tar.gz
+
+# 划分 CSV / 清单 JSON 需要入库, 不受上面图片规则影响
+
+# Golden 测试集媒体按 manifest 从数据集导出, 不入库; 仅保留 json/csv/md
+golden_test_set/**/*.jpg
+golden_test_set/**/*.jpeg
+golden_test_set/**/*.png
+golden_test_set/**/*.wav
+
+# ===== Logs / cache / outputs =====
+logs/*
+!logs/.gitkeep
+cache/
+outputs/
+*.log
+experiments/runs/
+# 实验预测 CSV / 历史指标默认入库(可复算); 仅忽略超大中间产物
+experiments/**/*.npy
+experiments/**/*.pt
+
+# ===== 前端依赖与构建产物 =====
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# ===== Secrets / 本地配置 =====
+.env
+*.pem
+*.key
+kaggle.json
+
+# ===== OS / IDE =====
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
