@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>评测与 Badcase · 工业质检工作台</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/app.js"></script>
+<script>
+QC.mountChrome("evaluation.html");
+const el = document.getElementById("page-content");
+
+let evals = [], badcases = [], bcFilter = "all";
+
+function cmUrl(e) {
+  if (!e.report_path) return "";
+  const base = e.report_path.split("/").pop();
+  const fig = "D03_cm_" + base.replace("D03_evaluation_", "").replace(/\.md$/, ".png");
+  return QC.artUrl("reports/figures/" + fig);
+}
+function sampleCount(m) {
+  const s = (m && m.support) || {};
+  return Object.values(s).reduce((a,b)=>a+Number(b||0),0);
+}
+
+function evalTable() {
+  if (!evals.length) return QC.emptyBox("暂无评测记录，点击右上角“新建评测”运行真实推理");
+  const sorted = evals.slice().sort((a,b)=>(b.created_at||"").localeCompare(a.created_at||""));
+  return `<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>来源</th><th>模型版本</th><th>样本</th><th>Acc</th><th>Precision</th><th>Recall</th><th>F1(NG)</th><th>混淆矩阵</th><th>报告/明细</th><th>时间</th></tr></thead>
+    <tbody>
+    ${sorted.map(e=>{
+      const m=e.metrics_json||{};
+      return `<tr>
+        <td><span class="badge ${e.source==='test_clean'?'blue':'outline'}">${QC.esc(e.source)}</span></td>
+        <td class="mono small">${QC.esc(e.model_version)}</td>
+        <td class="mono">${sampleCount(m)}</td>
+        <td class="mono">${QC.pct(m.accuracy,2)}</td>
+        <td class="mono">${QC.pct(m.precision_NG,2)}</td>
+        <td class="mono">${QC.pct(m.recall_NG,2)}</td>
+        <td class="mono"><b>${QC.pct(m.f1_NG,2)}</b></td>
+        <td>${cmUrl(e)?`<a href="${cmUrl(e)}" target="_blank"><img src="${cmUrl(e)}" style="width:74px;border:1px solid var(--line);border-radius:6px"></a>`:"—"}</td>
+        <td class="small">
+          ${e.report_path?`<a href="${QC.artUrl(e.report_path)}" target="_blank">报告.md</a><br>`:""}
+          ${e.predictions_csv?`<a href="${QC.artUrl(e.predictions_csv)}" target="_blank">预测CSV</a>`:""}
+        </td>
+        <td class="small muted">${QC.esc(e.created_at)}</td>
+      </tr>`;
+    }).join("")}
+    </tbody></table></div>`;
+}
+
+function bcCard(r) {
+  const rec = r.record_json || {};
+  const gt = rec.ground_truth || {}, act = rec.actual_output || {}, exp = rec.expected_output || {};
+  const img = rec.input_sample ? QC.artUrl(rec.input_sample) : "";
+  return `<div class="evidence">
+    <div>${img?`<a href="${img}" target="_blank"><img src="${img}" alt="badcase"></a>`:QC.emptyBox("无图")}
+      <div class="small mono mt8">${QC.esc(rec.case_id||r.case_id)}</div>
+    </div>
+    <div>
+      <div class="flex" style="justify-content:space-between">
+        <b>${QC.esc(r.badcase_id)} · ${QC.esc(r.problem_type||rec.problem_type)}</b>
+        <span class="badge amber">根因待人工验证</span>
+      </div>
+      <div class="kv mt8">
+        <div class="k">原始输入</div><div class="v mono small">${QC.esc(rec.input_original_path||"")}</div>
+        <div class="k">Ground Truth</div><div class="v">${QC.esc(gt.class||"")}（label_idx=${gt.label_idx}）</div>
+        <div class="k">实际输出</div><div class="v">${QC.esc(act.label||"")} · NG概率 ${act.ng_prob!==undefined?QC.pct(act.ng_prob,2):"—"} · 置信度 ${act.confidence!==undefined?QC.pct(act.confidence,2):"—"}</div>
+        <div class="k">预期输出</div><div class="v">${QC.esc(exp.label||"")}</div>
+        <div class="k">根因假设</div><div class="v">${QC.esc(rec.root_cause||"")}</div>
+        <div class="k">优化方向</div><div class="v">${QC.esc(rec.improvement_direction||"")}</div>
+        <div class="k">模型版本</div><div class="v mono">${QC.esc(r.model_version)}</div>
+        <div class="k">时间</div><div class="v small">${QC.esc(r.created_at)}</div>
+      </div>
+      <div class="chain mt12">
+        <span class="node">错误结果 ${QC.esc(act.label||"")}</span><span class="sep">→</span>
+        <span class="node">原始输入</span><span class="sep">→</span>
+        <span class="node">D03 v1.0</span><span class="sep">→</span>
+        <span class="node">${QC.esc(r.model_version)}</span><span class="sep">→</span>
+        <span class="node">阈值/预处理</span><span class="sep">→</span>
+        <span class="node">推理输出</span><span class="sep">→</span>
+        <span class="node">评测记录</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function badcaseList() {
+  let list = badcases;
+  if (bcFilter==="FN") list = list.filter(r=>(r.problem_type||"").includes("漏检"));
+  if (bcFilter==="FP") list = list.filter(r=>(r.problem_type||"").includes("误报"));
+  if (!list.length) return QC.emptyBox("当前筛选下没有 Badcase");
+  return list.map(bcCard).join("");
+}
+
+function render() {
+  el.innerHTML = `
+    <div class="page-title">评测分析 · Badcase 与报告</div>
+    <div class="page-desc">F09–F12：分测试口径指标、混淆矩阵、Badcase 证据库与白盒反向追溯；指标全部来自真实批量推理。</div>
+
+    <div class="card">
+      <div class="toolbar mb0">
+        <label>评测来源
+          <select id="src">
+            <option value="test_clean">test_clean 去泄漏集（651，推荐泛化口径）</option>
+            <option value="test">test 官方全量（715，含64张跨集重复）</option>
+            <option value="golden">Golden Set（100，人工审核进行中）</option>
+          </select>
+        </label>
+        <button class="btn" id="btn-run">新建评测（真实推理）</button>
+        <span id="task-status" class="small"></span>
+        <span style="flex:1"></span>
+        <button class="btn gray sm" id="btn-export">导出评测 JSON</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>评测记录 <span class="hint">NG 为正类；报告与逐条预测 CSV 可复算</span></h3>
+      <div id="eval-table">${evalTable()}</div>
+    </div>
+
+    <div class="card">
+      <h3>Badcase 列表 · 误报 / 漏检
+        <span class="more">
+          <button class="btn sm ${bcFilter==='all'?'':'gray'}" data-f="all">全部 ${badcases.length}</button>
+          <button class="btn sm ${bcFilter==='FN'?'':'gray'}" data-f="FN">漏检 FN</button>
+          <button class="btn sm ${bcFilter==='FP'?'':'gray'}" data-f="FP">误报 FP</button>
+        </span>
+      </h3>
+      <div id="bc-list">${badcaseList()}</div>
+    </div>
+
+    <div class="notice">Golden 人工审核尚未签字：以上是模型对官方目录标签的真实预测；Badcase 根因均为<b>待人工验证的假设</b>，不是最终结论。</div>
+    <div class="footer-decl">严禁将 Mock 数据冒充真实结果（工单02一票否决项）；D01/D02/D04 评测接入后将在本页追加对应指标族与检测框/热力图/频谱证据。</div>
+  `;
+
+  document.getElementById("btn-run").onclick = runEval;
+  document.getElementById("btn-export").onclick = () => {
+    const blob = new Blob([JSON.stringify(evals,null,2)], {type:"application/json"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+    a.download="D03_evaluations.json"; a.click();
+  };
+  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{bcFilter=b.dataset.f;
+    document.getElementById("bc-list").innerHTML=badcaseList();
+    document.querySelectorAll("[data-f]").forEach(x=>x.className=`btn sm ${x.dataset.f===bcFilter?'':'gray'}`);
+  });
+}
+
+async function runEval() {
+  const source = document.getElementById("src").value;
+  const status = document.getElementById("task-status");
+  const btn = document.getElementById("btn-run");
+  btn.disabled = true;
+  try {
+    const t = await QC.api.post("/api/tasks", {dataset_id:"D03", source});
+    status.innerHTML = `<span class="badge blue">任务 ${t.task_id} 已创建，推理中…</span>`;
+    const done = await QC.pollTask(t.task_id, (cur)=>{
+      status.innerHTML = `<span class="badge ${cur.status==='running'?'blue':'amber'}">${cur.status}…</span>`;
+    });
+    status.innerHTML = `<span class="badge green">评测完成</span>`;
+    await loadAll();
+  } catch (e) {
+    status.innerHTML = `<span class="badge red">失败：${QC.esc(e.message)}</span>`;
+  } finally { btn.disabled=false; }
+}
+
+async function loadAll() {
+  [evals, badcases] = await Promise.all([
+    QC.api.get("/api/evaluations").catch(()=>[]),
+    QC.api.get("/api/badcases").catch(()=>[]),
+  ]);
+  render();
+}
+
+loadAll().catch(e=>{ el.innerHTML=`<div class="notice red">加载失败：${QC.esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

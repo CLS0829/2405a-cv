@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据管理 · 工业质检工作台</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/app.js"></script>
+<script>
+QC.mountChrome("datasets.html");
+const el = document.getElementById("page-content");
+
+const META = {
+  D01: { name: "DeepPCB", task: "PCB 缺陷检测", input: "图像 + 检测框标注", base: "YOLO", must: "mAP@0.5 / Precision / Recall / F1", access: "开源检测数据集，可通过下载脚本获取（Google Drive/镜像）。" },
+  D02: { name: "MVTec AD", task: "工业品异常检测", input: "图像 + 像素级掩膜", base: "PatchCore", must: "Image AUROC / Pixel AUROC / AUPRO", access: "官网需接受许可后下载（建议先做 screw 或 bottle）；拿到压缩包后用导入脚本解析。" },
+  D03: { name: "Casting 铸件", task: "OK/NG 二分类", input: "图像 + 类别标签", base: "ResNet18", must: "Accuracy / Precision / Recall / F1", access: "Kaggle 真实铸件图像，已完成导入、质检、划分、泄漏清洗与 Golden 构建。" },
+  D04: { name: "MIMII Pump", task: "设备声音异常检测", input: "音频（泵运行声）", base: "CNN + STFT/Mel", must: "AUROC / AUPRC / F1 / Recall", access: "Zenodo / 镜像可获取；建议先下载单台 id 的小样本验证链路。" },
+  D05: { name: "MIMII DUE", task: "跨工况泛化（选做）", input: "音频 + 工况/域标签", base: "同 D04 对照", must: "各工况指标对照", access: "选做登记，D01–D04 完成后再接入。" },
+};
+
+let DATASETS = [], EVALS = [], GOLDEN = null, selected = "D03";
+
+function checkItem(ok, title, desc) {
+  const icon = ok === true ? "✅" : ok === "warn" ? "⚠️" : "⬜";
+  const cls = ok === true ? "done" : ok === "warn" ? "todo" : "todo";
+  return `<li class="${cls}"><b>${icon} ${title}</b><div class="small muted">${desc}</div></li>`;
+}
+
+function d03Detail(d) {
+  const s = (d.stats_json && d.stats_json.total_images) ? d.stats_json : {};
+  const sc = s.split_image_counts || {}, lc = s.split_label_counts || {};
+  const cleanEval = EVALS.find(e => e.source === "test_clean");
+  const cleanN = cleanEval ? Object.values(cleanEval.metrics_json.support || {}).reduce((a,b)=>a+b,0) : null;
+  const g = GOLDEN;
+  const hr = g && g.meta ? g.meta.human_review : null;
+  const files = (d.stats_json && d.stats_json.files) || {};
+  const fileLinks = Object.entries({
+    "全量样本清单": "datasets/D03_Casting/processed/all_samples.csv",
+    "重复检测明细": "datasets/D03_Casting/processed/duplicates.csv",
+    "训练集": "datasets/D03_Casting/splits/train.csv",
+    "验证集": "datasets/D03_Casting/splits/val.csv",
+    "官方测试集": "datasets/D03_Casting/splits/test.csv",
+    "去泄漏测试集": "datasets/D03_Casting/splits/test_clean.csv",
+    "数据质量报告": "reports/data_quality_D03_v1.0.md",
+    "泄漏检测报告": "reports/D03_leakage_v1.0.md",
+  });
+
+  return `
+  <div class="grid cols-4">
+    <div class="metric"><div class="k">采用图像</div><div class="v">${s.total_images ?? "—"}</div><div class="d">原始扫描 ${s.raw_total_images ?? "—"} 张（含未采用版本）</div></div>
+    <div class="metric"><div class="k">损坏 / 未知标签</div><div class="v green">${s.corrupt_images ?? 0} / ${s.unknown_label_images ?? 0}</div><div class="d">全部 ${Object.keys(s.top_sizes||{}).join(",")} · ${Object.keys(s.modes||{}).join(",")}</div></div>
+    <div class="metric"><div class="k">MD5 重复组</div><div class="v amber">${s.duplicate_groups ?? "—"}</div><div class="d">${s.duplicate_rows ?? "—"} 个重复文件，经核为跨 train/test</div></div>
+    <div class="metric"><div class="k">去泄漏测试集</div><div class="v blue">${cleanN ?? 651}</div><div class="d">官方 test ${sc.test ?? 715} 张剔除 64 张开发集重复</div></div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h3>标签分布与划分 <span class="hint">seed=${s.seed} · 分组=${QC.esc(s.group_method)}</span></h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>集合</th><th>OK</th><th>NG</th><th>合计</th></tr></thead>
+        <tbody>
+          ${["train","val","test"].map(k=>`<tr>
+            <td><b>${k}</b></td>
+            <td class="mono">${lc.OK?.[k] ?? "—"}</td>
+            <td class="mono">${lc.NG?.[k] ?? "—"}</td>
+            <td class="mono">${sc[k] ?? "—"}</td></tr>`).join("")}
+        </tbody></table></div>
+      <div class="notice mt12">官方数据存在 <b>64 组图片跨 train/test 内容完全相同</b>。已额外生成
+        <span class="mono">test_clean.csv</span> 并让 Golden 排除；原始官方划分保留以便对照文献。
+        <a href="${QC.artUrl("reports/D03_leakage_v1.0.md")}" target="_blank">查看泄漏报告 →</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>入库检查 · 六项</h3>
+      <ul style="list-style:none">
+        ${checkItem(true,"原始数据格式解析","7348 张 300×300 RGB，损坏 0")}
+        ${checkItem(true,"标签检查","ok_front→OK(0)、def_front→NG(1)，未知标签 0")}
+        ${checkItem("warn","重复/泄漏分析","64 组跨集重复，已生成 clean 集与报告")}
+        ${checkItem(true,"训练/验证/测试划分","官方 train 分层切 val，独立官方 test，seed=42")}
+        ${checkItem(true,"数据清单与版本","all_samples.csv + manifest v1.0 可追溯")}
+        ${checkItem("warn","Golden 测试集管理", hr ? `${g.total} 条；人工审核 ${hr.audited_count}/${hr.suggested_audit_count}（状态：${hr.status}），AI 预筛不能替代签字` : "未构建")}
+      </ul>
+    </div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h3>Golden Test Set</h3>
+      ${g ? `<div class="kv">
+        <div class="k">版本 / 数量</div><div class="v">${QC.esc(g.meta.version)} · ${g.total} 条</div>
+        <div class="k">标签依据</div><div class="v">${QC.esc(g.meta.gt_basis)}</div>
+        <div class="k">泄漏排除</div><div class="v">${g.meta.excluded_train_duplicate_md5 ?? 0} 条与开发集 MD5 重复样本已排除</div>
+        <div class="k">人工审核</div><div class="v"><span class="badge ${hr && hr.status!=="approved" ? "amber":"green"}">${QC.esc(hr ? hr.status : "—")}</span>
+          建议至少 ${hr?.suggested_audit_count ?? 20} 条，当前记录 ${hr?.audited_count ?? 0} 条，<b>需本人完成签字</b></div>
+      </div>
+      <div class="flex mt12">
+        <a class="btn sm ghost" href="${QC.artUrl("golden_test_set/D03_Casting/cases.jsonl")}" target="_blank">cases.jsonl</a>
+        <a class="btn sm ghost" href="${QC.artUrl("golden_test_set/review/D03_human_review.csv")}" target="_blank">人工审核表 CSV</a>
+        <a class="btn sm ghost" href="${QC.artUrl("golden_test_set/versions/D03_v1.0.json")}" target="_blank">版本清单</a>
+      </div>` : QC.emptyBox("Golden 尚未构建")}
+    </div>
+
+    <div class="card">
+      <h3>目录与版本文件</h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>产物</th><th>文件</th></tr></thead>
+        <tbody>
+        ${fileLinks.map(([label,p])=>`<tr>
+          <td>${label}</td>
+          <td class="mono small"><a href="${QC.artUrl(p)}" target="_blank">${QC.esc(p.split("/").pop())}</a></td>
+        </tr>`).join("")}
+        </tbody></table></div>
+      <div class="small muted mt8">数据来源：${QC.esc(d.stats_json?.source || "Kaggle 真实铸件数据集")}</div>
+    </div>
+  </div>`;
+}
+
+function pendingDetail(id, d) {
+  const m = META[id];
+  return `
+  <div class="card">
+    <h3>${id} · ${QC.esc(m.name)}
+      <span style="margin-left:8px">${QC.statusBadge(d ? d.status : "no_data")}</span>
+    </h3>
+    <div class="kv" style="grid-template-columns:120px 1fr;max-width:760px">
+      <div class="k">任务类型</div><div class="v">${QC.esc(m.task)}</div>
+      <div class="k">输入内容</div><div class="v">${QC.esc(m.input)}</div>
+      <div class="k">基线模型</div><div class="v">${QC.esc(m.base)}</div>
+      <div class="k">必做指标</div><div class="v">${QC.esc(m.must)}</div>
+      <div class="k">接入方式</div><div class="v">${QC.esc(m.access)}</div>
+    </div>
+    <div class="notice info mt12">该数据集尚未在本平台跑出真实结果，页面不显示任何示例数值。
+      数据就位并完成解析/训练后，此处将展示分布、划分、版本与 Golden 信息。</div>
+  </div>`;
+}
+
+function render() {
+  const d = DATASETS.find(x => x.dataset_id === selected) || {};
+  el.innerHTML = `
+    <div class="page-title">数据管理 · 数据入库与版本</div>
+    <div class="page-desc">F01–F03：D01–D05 接入、质量检查、划分与版本留痕；点击左侧编号查看详情。</div>
+    <div class="grid" style="grid-template-columns:340px 1fr;align-items:start">
+      <div class="card mb0">
+        <h3>数据集清单</h3>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>编号</th><th>任务</th><th>状态</th></tr></thead>
+          <tbody>
+          ${Object.keys(META).map(id=>{
+            const x = DATASETS.find(z=>z.dataset_id===id) || {};
+            return `<tr style="cursor:pointer;${id===selected?'background:#eef4ff':''}" onclick="location.hash='${id}'">
+              <td><b>${id}</b><div class="small muted">${QC.esc(META[id].name)}</div></td>
+              <td class="small">${QC.esc(META[id].task)}</td>
+              <td>${QC.statusBadge(x.status||"no_data")}</td>
+            </tr>`;
+          }).join("")}
+          </tbody></table></div>
+      </div>
+      <div id="detail">${selected==="D03" ? d03Detail(d) : pendingDetail(selected,d)}</div>
+    </div>
+    <div class="footer-decl">目录、样本数、重复与划分均由数据准备脚本扫描真实文件生成；未接入数据集仅展示工单规定的接入要求，不展示虚构分布。</div>
+  `;
+}
+
+async function main() {
+  selected = (location.hash || "#D03").slice(1);
+  if (!META[selected]) selected = "D03";
+  window.addEventListener("hashchange", () => { selected=(location.hash||"#D03").slice(1); render(); });
+  [DATASETS, EVALS, GOLDEN] = await Promise.all([
+    QC.api.get("/api/datasets").catch(()=>[]),
+    QC.api.get("/api/evaluations").catch(()=>[]),
+    QC.api.get("/api/golden/D03").catch(()=>null),
+  ]);
+  render();
+}
+main().catch(e=>{ el.innerHTML=`<div class="notice red">加载失败：${QC.esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

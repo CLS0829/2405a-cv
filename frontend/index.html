@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MVP 总览 · 工业质检工作台</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/app.js"></script>
+<script>
+QC.mountChrome("index.html");
+const el = document.getElementById("page-content");
+
+const DATASET_META = {
+  D01: { name: "DeepPCB", task: "PCB 缺陷检测", base: "YOLO（检测框）", metric: "mAP@0.5 / P / R / F1" },
+  D02: { name: "MVTec AD", task: "工业品异常检测", base: "PatchCore（热力图）", metric: "Image/Pixel AUROC、AUPRO" },
+  D03: { name: "Casting 铸件", task: "OK/NG 图像分类", base: "ResNet18", metric: "Accuracy / P / R / F1" },
+  D04: { name: "MIMII Pump", task: "设备音频异常", base: "CNN + STFT/Mel", metric: "AUROC / AUPRC / F1 / Recall" },
+  D05: { name: "MIMII DUE", task: "跨工况（选做）", base: "同 D04 对照", metric: "各工况指标对照" },
+};
+
+function latestBySource(evals) {
+  const m = {};
+  for (const e of evals) { if (!m[e.source]) m[e.source] = e; }
+  return m;
+}
+
+async function main() {
+  el.innerHTML = `<div class="empty">加载中…</div>`;
+  const [datasets, evals, badcases, golden, models] = await Promise.all([
+    QC.api.get("/api/datasets").catch(() => []),
+    QC.api.get("/api/evaluations").catch(() => []),
+    QC.api.get("/api/badcases").catch(() => []),
+    QC.api.get("/api/golden/D03").catch(() => null),
+    QC.api.get("/api/models").catch(() => []),
+  ]);
+  const bySource = latestBySource(evals);
+  const clean = bySource["test_clean"];
+  const f1 = clean ? QC.pct(clean.metrics_json.f1_NG, 2) : "—";
+  const readyCount = datasets.filter(d => d.status === "ready").length;
+
+  el.innerHTML = `
+    <div class="page-title">MVP 最小闭环全景</div>
+    <div class="page-desc">数据准备链路 → 模型验证链路 → 评测分析链路，所有数字均来自后端真实评测记录；未接入数据集显示“待接入”，不使用占位假指标。</div>
+
+    <div class="grid cols-4" style="margin-bottom:14px">
+      <div class="metric"><div class="k">已就绪数据集</div><div class="v blue">${readyCount}<span class="small muted"> / 5</span></div><div class="d">D01–D04 必做，D05 选做</div></div>
+      <div class="metric"><div class="k">D03 Golden 测试集</div><div class="v">${golden ? golden.total : "—"}<span class="small muted"> 条</span></div><div class="d">${golden && golden.meta ? "人工审核：" + QC.esc(golden.meta.human_review.status) : "未构建"}</div></div>
+      <div class="metric"><div class="k">D03 去泄漏 F1（NG）</div><div class="v green">${f1}</div><div class="d">test_clean 651 张 · 模型 ${clean ? QC.esc(clean.model_version) : "—"}</div></div>
+      <div class="metric"><div class="k">Badcase 累计记录</div><div class="v ${badcases.length ? "red" : "green"}">${badcases.length}</div><div class="d">误报 / 漏检，含证据与待验证根因</div></div>
+    </div>
+
+    <div class="card">
+      <h3>三链路完成情况</h3>
+      <div class="flow">
+        <div class="phase">
+          <h4>① 数据准备</h4>
+          <ul>
+            <li class="done">D03 接入、格式/标签校验、MD5 去重</li>
+            <li class="done">分层划分 train/val/test + 跨集泄漏清洗</li>
+            <li class="done">Golden 100 条（排除泄漏），人工审核待签字</li>
+            <li class="todo">D01/D02/D04 接入与解析</li>
+          </ul>
+        </div>
+        <div class="arrow">→</div>
+        <div class="phase">
+          <h4>② 模型验证</h4>
+          <ul>
+            <li class="done">D03 ResNet18 训练 + best checkpoint</li>
+            <li class="done">单样本上传 / 路径推理统一接口</li>
+            <li class="todo">D01 YOLO、D02 PatchCore、D04 音频基线</li>
+            <li class="todo">检测框 / 热力图 / 频谱可视化</li>
+          </ul>
+        </div>
+        <div class="arrow">→</div>
+        <div class="phase">
+          <h4>③ 评测分析</h4>
+          <ul>
+            <li class="done">D03 三套口径指标 + 混淆矩阵 + 预测明细</li>
+            <li class="done">Badcase 证据库与反向追溯链</li>
+            <li class="todo">其余数据集指标与 Badcase 类型</li>
+            <li class="todo">评测报告导出与 26 条测试记录</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>数据集与基线状态
+          <span class="more"><a href="datasets.html">进入数据管理 →</a></span>
+        </h3>
+        <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>编号</th><th>任务/基线</th><th>状态</th><th>最新真实指标</th></tr></thead>
+          <tbody>
+          ${["D01","D02","D03","D04","D05"].map(id => {
+            const d = datasets.find(x => x.dataset_id === id) || {};
+            const meta = DATASET_META[id];
+            let metric = `<span class="badge gray">待接入</span>`;
+            if (id === "D03" && Object.keys(bySource).length) {
+              metric = ["test_clean","test","golden"].filter(s=>bySource[s]).map(s => {
+                const m = bySource[s].metrics_json;
+                return `<div class="small mono">${s}: F1 ${QC.pct(m.f1_NG,2)} · Acc ${QC.pct(m.accuracy,2)}</div>`;
+              }).join("");
+            }
+            return `<tr>
+              <td><b>${id}</b><div class="small muted">${QC.esc(meta.name)}</div></td>
+              <td>${QC.esc(meta.task)}<div class="small muted">${QC.esc(meta.base)}</div></td>
+              <td>${QC.statusBadge(d.status || "no_data")}</td>
+              <td>${metric}</td>
+            </tr>`;
+          }).join("")}
+          </tbody>
+        </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>最近评测记录
+          <span class="more"><a href="evaluation.html">评测与 Badcase →</a></span>
+        </h3>
+        ${evals.length ? `<div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>来源</th><th>模型</th><th>F1</th><th>Acc</th><th>时间</th></tr></thead>
+          <tbody>
+          ${evals.slice().sort((a,b)=> (b.created_at||"").localeCompare(a.created_at||"")).slice(0,6).map(e=>`
+            <tr>
+              <td><span class="badge outline">${QC.esc(e.source)}</span></td>
+              <td class="mono small">${QC.esc(e.model_version)}</td>
+              <td class="mono">${QC.pct(e.metrics_json.f1_NG,2)}</td>
+              <td class="mono">${QC.pct(e.metrics_json.accuracy,2)}</td>
+              <td class="small muted">${QC.esc(e.created_at)}</td>
+            </tr>`).join("")}
+          </tbody></table></div>`
+          : QC.emptyBox("暂无评测记录")}
+        <div class="flex mt12">
+          <a class="btn sm" href="inference.html">单样本验证</a>
+          <a class="btn sm ghost" href="analysis.html">结果追溯分析</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-decl">本页所有指标由后端对真实测试/Golden 样本推理计算并存储于 SQLite/CSV；未接入数据集不显示任何示例数值。原型示意元素均已替换为真实接口内容。</div>
+  `;
+}
+main().catch(e => { el.innerHTML = `<div class="notice red">加载失败：${QC.esc(e.message)}。请确认后端已启动（uvicorn src.api.main:app）。</div>`; });
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模型验证 · 工业质检工作台</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/app.js"></script>
+<script>
+QC.mountChrome("inference.html");
+const el = document.getElementById("page-content");
+
+let models = [], golden = null, mode = "upload", busy = false;
+
+function verdictHtml(o, gt) {
+  if (!o) return `<div class="verdict wait">尚未推理</div>`;
+  const isNG = o.label === "NG";
+  const gtLine = gt ? `<div class="small" style="text-align:center;margin-bottom:10px">
+      真值：<b class="${gt.class==='NG'?'':'green'}">${QC.esc(gt.class)}</b>
+      ${gt.class===o.label ? '<span class="badge green">预测正确</span>' : '<span class="badge red">预测错误</span>'}
+    </div>` : "";
+  return `
+    <div class="verdict ${isNG ? "ng" : "ok"}">判定：${isNG ? "NG 缺陷" : "OK 正常"}</div>
+    ${gtLine}
+    <div class="prob-row">
+      <div class="lab"><span>NG 概率（阈值 ${o.threshold_ng ?? 0.5}）</span><b>${QC.pct(o.ng_prob,2)}</b></div>
+      <div class="bar"><i class="ng" style="width:${(o.ng_prob*100).toFixed(1)}%"></i></div>
+    </div>
+    <div class="prob-row">
+      <div class="lab"><span>OK 概率</span><b>${QC.pct(o.ok_prob,2)}</b></div>
+      <div class="bar"><i style="width:${(o.ok_prob*100).toFixed(1)}%"></i></div>
+    </div>`;
+}
+
+function resultDetail(o) {
+  if (!o) return "";
+  return `<div class="kv">
+    <div class="k">模型版本</div><div class="v mono">${QC.esc(o.model_version)}</div>
+    <div class="k">置信度</div><div class="v">${QC.pct(o.confidence,2)}</div>
+    <div class="k">单图耗时</div><div class="v">${o.latency_ms ?? "—"} ms（GPU/CPU 实测）</div>
+    <div class="k">输入</div><div class="v mono small">${QC.esc(o.input_path || "")}</div>
+  </div>
+  <div class="small muted mt12">结构化推理输出（与批量评测同一预测器）：</div>
+  <pre class="json mt8">${QC.esc(JSON.stringify(o, null, 2))}</pre>`;
+}
+
+function render() {
+  const d03Models = models.filter(m => m.dataset_id === "D03");
+  el.innerHTML = `
+    <div class="page-title">模型验证 · 单样本推理与可视化</div>
+    <div class="page-desc">F04–F08：选择数据集与模型版本，上传图片或抽取 Golden 样本，查看真实分类概率、耗时与结构化输出。D01/D02/D04 基线接入前不提供模拟推理。</div>
+
+    <div class="card">
+      <div class="toolbar mb0">
+        <label>数据集
+          <select id="ds">
+            <option value="D03">D03 Casting 铸件分类</option>
+            <option value="D01">D01 DeepPCB 检测（待接入）</option>
+            <option value="D02">D02 MVTec 异常检测（待接入）</option>
+            <option value="D04">D04 MIMII 音频（待接入）</option>
+          </select>
+        </label>
+        <label>模型版本
+          <select id="mv">
+            <option value="">latest（${d03Models[0] ? QC.esc(d03Models[0].model_version) : "无"}）</option>
+            ${d03Models.map(m=>`<option value="${QC.esc(m.model_version)}">${QC.esc(m.model_version)}</option>`).join("")}
+          </select>
+        </label>
+        <span class="badge outline">ResNet18 · 224×224 · ImageNet 标准化</span>
+      </div>
+    </div>
+
+    <div id="unsupported" class="notice red" style="display:none"></div>
+
+    <div class="grid cols-2" id="workarea">
+      <div class="card mb0">
+        <h3>输入样本
+          <div class="pill-tabs" style="margin:0 0 0 auto">
+            <button id="tab-upload" class="active" onclick="QC._setMode('upload')">上传图片</button>
+            <button id="tab-golden" onclick="QC._setMode('golden')">Golden 抽样</button>
+          </div>
+        </h3>
+
+        <div id="upload-pane">
+          <input type="file" id="file" accept="image/*" style="margin-bottom:10px">
+          <div class="media-box"><img id="preview" alt="" style="display:none"></div>
+          <div class="mt12"><button class="btn" id="btn-predict">开始推理</button>
+            <span class="small muted">调用 POST /api/predict，记录到预测追溯库</span></div>
+        </div>
+
+        <div id="golden-pane" style="display:none">
+          <select id="case-sel" size="8" style="width:100%"></select>
+          <div class="media-box mt12"><img id="g-preview" alt="Golden 样本"></div>
+          <div class="mt12"><button class="btn" id="btn-gpredict">推理选中 Golden 样本</button>
+            <span class="small muted">调用 /api/predict/path，自动关联 case_id 与真值</span></div>
+        </div>
+      </div>
+
+      <div class="card mb0">
+        <h3>推理结果</h3>
+        <div id="gt-line"></div>
+        <div id="verdict">${verdictHtml(null)}</div>
+        <div id="detail"></div>
+        <div id="err"></div>
+      </div>
+    </div>
+
+    <div class="footer-decl">本页不内置任何示例预测；所有判定、概率与耗时均为当前模型对真实输入的计算结果。未接入数据集返回明确 501，而非伪造检测框/热力图/频谱。</div>
+  `;
+
+  const dsSel = document.getElementById("ds");
+  dsSel.onchange = () => {
+    const ok = dsSel.value === "D03";
+    document.getElementById("workarea").style.display = ok ? "" : "none";
+    const u = document.getElementById("unsupported");
+    if (!ok) {
+      u.style.display = "";
+      u.innerHTML = `<b>${dsSel.value}</b> 基线尚未接入本接口：当前仅 D03 可真实推理。接入对应 YOLO/PatchCore/音频基线后，此处将展示检测框/热力图/频谱。`;
+    } else u.style.display = "none";
+  };
+
+  QC._setMode = (m) => {
+    mode = m;
+    document.getElementById("tab-upload").classList.toggle("active", m==="upload");
+    document.getElementById("tab-golden").classList.toggle("active", m==="golden");
+    document.getElementById("upload-pane").style.display = m==="upload" ? "" : "none";
+    document.getElementById("golden-pane").style.display = m==="golden" ? "" : "none";
+  };
+
+  const fileInput = document.getElementById("file");
+  fileInput.onchange = () => {
+    const f = fileInput.files[0];
+    const img = document.getElementById("preview");
+    if (f) { img.src = URL.createObjectURL(f); img.style.display=""; }
+  };
+
+  document.getElementById("btn-predict").onclick = async () => {
+    const f = fileInput.files[0];
+    if (!f) { showErr("请先选择一张图片"); return; }
+    const fd = new FormData(); fd.append("file", f);
+    await run(() => QC.api.upload("/api/predict?dataset_id=D03", fd), null);
+  };
+
+  const caseSel = document.getElementById("case-sel");
+  if (golden && Array.isArray(golden.cases) && golden.cases.length) {
+    caseSel.innerHTML = golden.cases.map((c,i)=>
+      `<option value="${i}">${c.case_id} · ${c.ground_truth ? c.ground_truth.class : "?"} · ${QC.esc(c.scenario||"")}</option>`).join("");
+    caseSel.selectedIndex = 0;
+    const currentCase = () => {
+      const idx = caseSel.selectedIndex >= 0
+        ? caseSel.selectedIndex
+        : (Number(caseSel.value) || 0);
+      return golden.cases[idx];
+    };
+    const showG = () => {
+      const c = currentCase();
+      if (!c || !c.input_path) return;
+      document.getElementById("g-preview").src = QC.artUrl(c.input_path);
+    };
+    caseSel.onchange = showG; showG();
+    document.getElementById("btn-gpredict").onclick = async () => {
+      const c = currentCase();
+      if (!c) { showErr("请先选择一个 Golden 样本"); return; }
+      await run(() => QC.api.post("/api/predict/path", {
+        dataset_id:"D03", input_path:c.input_path, case_id:c.case_id
+      }), c.ground_truth);
+    };
+  } else {
+    caseSel.innerHTML = `<option>Golden 集为空，请先构建</option>`;
+  }
+}
+
+function showErr(msg) {
+  document.getElementById("err").innerHTML = `<div class="notice red">${QC.esc(msg)}</div>`;
+}
+
+async function run(call, gt) {
+  if (busy) return; busy = true;
+  document.getElementById("err").innerHTML = "";
+  document.getElementById("verdict").innerHTML = `<div class="verdict wait">推理中…</div>`;
+  document.getElementById("detail").innerHTML = "";
+  try {
+    const o = await call();
+    document.getElementById("verdict").innerHTML = verdictHtml(o, gt);
+    document.getElementById("detail").innerHTML = resultDetail(o);
+  } catch (e) {
+    document.getElementById("verdict").innerHTML = verdictHtml(null);
+    showErr(e.status===404 ? `模型未就绪：${e.message}` : `推理失败：${e.message}`);
+  } finally { busy = false; }
+}
+
+async function main() {
+  [models, golden] = await Promise.all([
+    QC.api.get("/api/models").catch(()=>[]),
+    QC.api.get("/api/golden/D03").catch(()=>null),
+  ]);
+  render();
+}
+main().catch(e=>{ el.innerHTML=`<div class="notice red">初始化失败：${QC.esc(e.message)}</div>`; });
+</script>
+</body>
+</html>
