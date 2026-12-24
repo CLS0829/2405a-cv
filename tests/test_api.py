@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from src.api import main  # noqa: E402
 from src.common import db  # noqa: E402
+from src.vision.predict_d03 import ModelNotFoundError  # noqa: E402
 
 
 @pytest.fixture()
@@ -64,8 +65,13 @@ def test_get_missing_task_404(client):
     assert r.status_code == 404
 
 
-def test_predict_without_model_returns_structured_404(client):
-    # TC20：模型未就绪时返回明确错误，而不是 500 崩溃或假结果
+def test_predict_without_model_returns_structured_404(client, monkeypatch):
+    # TC20：模型未就绪时返回明确错误，而不是 500 崩溃或假结果。
+    # 本机可能已存在真实训练权重，因此显式把预测器替换为“模型缺失”，保证用例隔离。
+    def _missing(*args, **kwargs):
+        raise ModelNotFoundError("未找到 D03 模型权重（测试模拟）")
+
+    monkeypatch.setattr(main, "_get_predictor", _missing)
     r = client.post("/api/predict/path",
                     json={"dataset_id": "D03", "input_path": "whatever.jpg"})
     assert r.status_code == 404
