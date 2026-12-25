@@ -1,0 +1,60 @@
+{
+  "golden_set": "D02_MVTecAD",
+  "version": "v1.0",
+  "dataset_version": "v1.0",
+  "created_at": "2026-12-25T13:42:46",
+  "source_split": "official test（不参与记忆库拟合与阈值校准）",
+  "size": 100,
+  "target_size": 100,
+  "sampling_seed": 20261225,
+  "sampling": {
+    "method": "按类别/缺陷类型分层；微小异常与正常样本设保底配额；不使用模型分数",
+    "normal_quota": 25,
+    "anomaly_quota": 75,
+    "tiny_quota": 25,
+    "tiny_area_ratio_threshold": 0.003,
+    "local_area_ratio_threshold": 0.05
+  },
+  "label_distribution": {
+    "normal": 25,
+    "anomaly": 75
+  },
+  "category_distribution": {
+    "screw": 72,
+    "bottle": 28
+  },
+  "defect_type_distribution": {
+    "good": 25,
+    "scratch_head": 13,
+    "thread_side": 12,
+    "manipulated_front": 11,
+    "scratch_neck": 11,
+    "thread_top": 8,
+    "broken_small": 7,
+    "contamination": 7,
+    "broken_large": 6
+  },
+  "scenario_distribution": {
+    "tiny_defect": 41,
+    "normal": 25,
+    "local_defect": 24,
+    "large_defect": 10
+  },
+  "gt_coverage": {
+    "GT05_normal": 25,
+    "GT06_local_defect": 24,
+    "GT07_tiny_defect": 41,
+    "large_defect": 10
+  },
+  "human_review": {
+    "status": "pending",
+    "required_min_audit_ratio": 0.2,
+    "suggested_audit_count": 20,
+    "audited_count": 0,
+    "review_csv": "golden_test_set/review/D02_human_review.csv"
+  },
+  "files": {
+    "cases": "golden_test_set/D02_MVTecAD/cases.jsonl",
+    "manifest": "golden_test_set/manifest.jsonl"
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "image_auroc": 0.9162666666666667,
+  "pixel_auroc": 0.9928109622497173,
+  "aupro": 0.8923906838750835,
+  "image_precision": 1.0,
+  "image_recall": 0.4,
+  "image_f1": 0.5714285714285714,
+  "accuracy": 0.55,
+  "confusion_matrix": [
+    [
+      25,
+      0
+    ],
+    [
+      45,
+      30
+    ]
+  ],
+  "support": {
+    "normal": 25,
+    "anomaly": 75
+  },
+  "per_category": {
+    "bottle": {
+      "n": 28,
+      "image_auroc": 1.0,
+      "threshold": 1.7923359394073486,
+      "confusion_matrix": [
+        [
+          8,
+          0
+        ],
+        [
+          0,
+          20
+        ]
+      ],
+      "recall": 1.0
+    },
+    "screw": {
+      "n": 72,
+      "image_auroc": 0.8320855614973262,
+      "threshold": 2.359583978652954,
+      "confusion_matrix": [
+        [
+          17,
+          0
+        ],
+        [
+          45,
+          10
+        ]
+      ],
+      "recall": 0.18181818181818182
+    }
+  },
+  "per_defect": {
+    "broken_large": {
+      "n": 6,
+      "detected": 6,
+      "recall": 1.0
+    },
+    "broken_small": {
+      "n": 7,
+      "detected": 7,
+      "recall": 1.0
+    },
+    "contamination": {
+      "n": 7,
+      "detected": 7,
+      "recall": 1.0
+    },
+    "manipulated_front": {
+      "n": 11,
+      "detected": 0,
+      "recall": 0.0
+    },
+    "scratch_head": {
+      "n": 13,
+      "detected": 1,
+      "recall": 0.07692307692307693
+    },
+    "scratch_neck": {
+      "n": 11,
+      "detected": 6,
+      "recall": 0.5454545454545454
+    },
+    "thread_side": {
+      "n": 12,
+      "detected": 1,
+      "recall": 0.08333333333333333
+    },
+    "thread_top": {
+      "n": 8,
+      "detected": 2,
+      "recall": 0.25
+    }
+  },
+  "thresholds_image": {
+    "bottle": 1.7923359394073486,
+    "screw": 2.359583978652954
+  },
+  "thresholds_pixel": {
+    "bottle": 1.710846185684204,
+    "screw": 2.155832290649414
+  },
+  "pixel_resolution": 224
+}

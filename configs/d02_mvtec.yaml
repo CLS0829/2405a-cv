@@ -27,6 +27,12 @@ golden:
   dir: golden_test_set/D02_MVTecAD
   target_size: 100         # 工单建议首版最低 100 张
   seed: 20261225
+  normal_quota: 25         # GT05 正常样本配额（按类别分层）
+  anomaly_quota: 75
+  tiny_quota: 25           # GT07 微小异常保底配额（按缺陷类型分层）
+  # 以下阈值作用于官方像素 Mask 的面积占比，是客观 GT 分层，不使用模型分数。
+  tiny_area_ratio: 0.003   # <=0.3% 图像面积：微小异常（GT07）
+  local_area_ratio: 0.05   # <=5%：局部异常（GT06）；>5%：大面积异常
 
 model:
   name: patchcore
