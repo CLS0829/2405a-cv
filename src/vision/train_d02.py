@@ -85,7 +85,10 @@ def train(config_name: str = "d02_mvtec.yaml",
     else:
         logger.info("do_register=False：仅写版本目录，不更新 latest/registry 默认指向。")
 
-    logger.info("D02 模型已注册: %s", version_dir)
+    if do_register:
+        logger.info("D02 模型注册完成并更新 latest: %s", version_dir)
+    else:
+        logger.info("D02 版本目录已保存（--no-register，未更新 latest/registry）: %s", version_dir)
     return {
         "model_version": version,
         "version_dir": str(version_dir),

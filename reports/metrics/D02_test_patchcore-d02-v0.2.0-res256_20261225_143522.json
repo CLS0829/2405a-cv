@@ -1,0 +1,108 @@
+{
+  "image_auroc": 0.9395154026301568,
+  "pixel_auroc": 0.9919240259581017,
+  "aupro": 0.9057074472380854,
+  "image_precision": 1.0,
+  "image_recall": 0.6098901098901099,
+  "image_f1": 0.757679180887372,
+  "accuracy": 0.7078189300411523,
+  "confusion_matrix": [
+    [
+      61,
+      0
+    ],
+    [
+      71,
+      111
+    ]
+  ],
+  "support": {
+    "normal": 61,
+    "anomaly": 182
+  },
+  "per_category": {
+    "bottle": {
+      "n": 83,
+      "image_auroc": 1.0,
+      "threshold": 1.8159080028533936,
+      "confusion_matrix": [
+        [
+          20,
+          0
+        ],
+        [
+          0,
+          63
+        ]
+      ],
+      "recall": 1.0
+    },
+    "screw": {
+      "n": 160,
+      "image_auroc": 0.8623693379790941,
+      "threshold": 2.2785848903656007,
+      "confusion_matrix": [
+        [
+          41,
+          0
+        ],
+        [
+          71,
+          48
+        ]
+      ],
+      "recall": 0.40336134453781514
+    }
+  },
+  "per_defect": {
+    "broken_large": {
+      "n": 20,
+      "detected": 20,
+      "recall": 1.0
+    },
+    "broken_small": {
+      "n": 22,
+      "detected": 22,
+      "recall": 1.0
+    },
+    "contamination": {
+      "n": 21,
+      "detected": 21,
+      "recall": 1.0
+    },
+    "manipulated_front": {
+      "n": 24,
+      "detected": 5,
+      "recall": 0.20833333333333334
+    },
+    "scratch_head": {
+      "n": 24,
+      "detected": 11,
+      "recall": 0.4583333333333333
+    },
+    "scratch_neck": {
+      "n": 25,
+      "detected": 18,
+      "recall": 0.72
+    },
+    "thread_side": {
+      "n": 23,
+      "detected": 4,
+      "recall": 0.17391304347826086
+    },
+    "thread_top": {
+      "n": 23,
+      "detected": 10,
+      "recall": 0.43478260869565216
+    }
+  },
+  "thresholds_image": {
+    "bottle": 1.8159080028533936,
+    "screw": 2.2785848903656007
+  },
+  "thresholds_pixel": {
+    "bottle": 1.7830398082733154,
+    "screw": 2.182276964187622
+  },
+  "pixel_resolution": 256
+}

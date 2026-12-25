@@ -1,0 +1,29 @@
+{
+  "badcase_id": "D02_FN_0003",
+  "dataset_id": "D02",
+  "case_id": "D02_GT_0030",
+  "problem_type": "漏检(FN)：异常被判正常",
+  "input_sample": "badcases/D02/20261225_143613/D02_FN_0003/input.png",
+  "input_original_path": "datasets/D02_MVTecAD/raw/mvtec_anomaly_detection/screw/test/scratch_neck/022.png",
+  "ground_truth": {
+    "label": "anomaly",
+    "defect_type": "scratch_neck",
+    "mask_path": "datasets/D02_MVTecAD/raw/mvtec_anomaly_detection/screw/ground_truth/scratch_neck/022_mask.png",
+    "anomaly_area_ratio": 0.000985
+  },
+  "actual_output": {
+    "label": "normal",
+    "anomaly_score": 2.263116,
+    "threshold_image": 2.278585,
+    "iou": 0.16666666666666666
+  },
+  "expected_output": {
+    "label": "anomaly",
+    "must_localize": true
+  },
+  "root_cause_hypothesis": "异常分数 2.263 低于该类阈值 2.279。可能原因（待人工确认）：缺陷面积小/对比度低，patch 局部特征不敏感；阈值由小样本正常 val 的高分位确定而偏高；或该缺陷类型未被正常记忆库充分覆盖。",
+  "improvement_direction": "补充微小/轻微缺陷样本，评估阈值与 top-k 聚合比例，03-1 可引入更高分辨率/邻域特征增强。",
+  "root_cause_status": "hypothesis_pending_human_verification",
+  "model_version": "patchcore-d02-v0.2.0-res256",
+  "created_at": "2026-12-25T14:36:22"
+}

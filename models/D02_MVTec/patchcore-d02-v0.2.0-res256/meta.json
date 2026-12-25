@@ -1,0 +1,68 @@
+{
+  "model_name": "patchcore",
+  "backbone": "wide_resnet50_2",
+  "layers": [
+    "layer2",
+    "layer3"
+  ],
+  "feature_dim": 1536,
+  "image_size": 256,
+  "score_top_fraction": 0.01,
+  "max_patches_per_category": 20000,
+  "image_quantile": 0.99,
+  "pixel_quantile": 0.999,
+  "thresholds": {
+    "image": {
+      "bottle": 1.8159080028533936,
+      "screw": 2.2785848903656007
+    },
+    "pixel": {
+      "bottle": 1.7830398082733154,
+      "screw": 2.182276964187622
+    }
+  },
+  "val_summary": {
+    "bottle": {
+      "val_count": 31,
+      "image_score_min": 1.3532487154006958,
+      "image_score_median": 1.5449877977371216,
+      "image_score_max": 1.8214130401611328,
+      "image_threshold": 1.8159080028533936,
+      "pixel_threshold": 1.7830398082733154
+    },
+    "screw": {
+      "val_count": 48,
+      "image_score_min": 1.7134824991226196,
+      "image_score_median": 1.9529460668563843,
+      "image_score_max": 2.3214380741119385,
+      "image_threshold": 2.2785848903656007,
+      "pixel_threshold": 2.182276964187622
+    }
+  },
+  "bank_sizes": {
+    "bottle": [
+      20000,
+      1536
+    ],
+    "screw": [
+      20000,
+      1536
+    ]
+  },
+  "git_commit": "a48a12056329",
+  "created_at": "2026-12-25T14:35:13",
+  "dataset_version": "v1.0",
+  "fit_stats": {
+    "bottle": {
+      "raw_patches": 182272,
+      "memory_patches": 20000
+    },
+    "screw": {
+      "raw_patches": 278528,
+      "memory_patches": 20000
+    }
+  },
+  "train_csv": "datasets/D02_MVTecAD/splits/train.csv",
+  "val_csv": "datasets/D02_MVTecAD/splits/val.csv",
+  "experimental": true
+}
