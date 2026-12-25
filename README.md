@@ -1,186 +1,144 @@
 # 工业产品多模态智能质检系统 MVP（工单02）
 
-> 工单编号：人工智能CV-工业制造-工业产品多模态智能质检与未知缺陷诊断系统-002
-> 目标：把 **D01 DeepPCB 缺陷检测、D02 MVTec AD 视觉异常检测、D03 铸件 OK/NG 分类、D04 MIMII Pump 音频异常检测**（D05 跨工况选做）整合为**可运行、可评测、可追溯**的原型系统。
+> 工单：工业制造-工业产品多模态智能质检与未知缺陷诊断系统 · 工单02【MVP 验证型】
+> 目标：把 **D01 DeepPCB 缺陷检测、D02 MVTec AD 视觉异常检测、D03 铸件 OK/NG 分类、D04 MIMII Pump 音频异常检测**（D05 跨工况选做）整合为**可运行、可评测、可追溯**的原型。
 >
-> 本仓库坚持一条红线：**所有指标必须来自真实数据与真实模型预测，不使用 Mock 数据冒充推理结果，不提前编造准确率。**
+> **红线：所有指标来自真实数据与真实模型预测；不使用 Mock 冒充推理，不用训练集结果冒充测试集，不编造准确率。未接入的数据集明确标注“未接入”。**
 
 ---
 
-## 1. 当前进度（诚实状态）
+## 1. 当前进度（2026-12-25）
 
-| 模块 | 状态 | 说明 |
+| 模块 | 状态 | 真实结果 |
 |---|---|---|
-| 工程骨架 / Git 规范 | ✅ 已完成 | 标准目录、`.gitignore`、`requirements.txt`、main/develop/feature 分支、Conventional Commits |
-| D03 数据解析/质检/分组划分/清单 | ✅ 代码+单测 | 损坏图、缺失标签、重复文件、同源增强分组防泄漏、固定种子复现；**待真实数据运行** |
-| D03 Golden Test Set 构建器 | ✅ 代码完成 | 分层抽样 JSONL、人工审核 CSV、版本与变更记录；**待真实数据生成并人工抽检** |
-| D03 ResNet18 训练/推理 | ✅ 代码完成 | 迁移学习、类别加权、模型注册、统一推理结构；**待真实数据训练出 Baseline** |
-| D03 评测/Badcase/报告 | ✅ 代码完成 | Accuracy/Precision/Recall/F1、混淆矩阵、预测落盘可复算、FP/FN 记录与待验证根因 |
-| FastAPI + SQLite 追溯 | ✅ 代码+单测 | 数据集/模型/任务/预测/评测/Badcase/追溯接口；13 个自动化测试通过 |
-| Web 白盒工作台（四页面） | 🚧 待接入 | 接口已就绪，前端页面联调在下一阶段 |
-| D01/D02/D04/D05 | 📋 已登记 | 下载脚本与各基线按 D03 样板复制（D04 Zenodo 可直连） |
+| 工程骨架 / Git 规范 | ✅ | 标准目录、`.gitignore`、`requirements.txt`、main/develop/feature 分支、Conventional Commits，本地 20 个提交 |
+| D02 MVTec AD（bottle+screw） | ✅ 全链路 | 772 张（450/79/243）；PatchCore 基线；test Image AUROC 0.9358 / Pixel AUROC 0.9912 / AUPRO 0.8948；Golden 100 条；Badcase 证据 |
+| D03 铸件 OK/NG 分类 | ✅ 全链路 | 7348 张，去泄漏 test_clean=651；ResNet18；Accuracy 0.9954 / F1_NG 0.9967；Golden 100 条；3 个漏检 Badcase |
+| Golden Test Set | 🟡 待人工签字 | D02/D03 各 100 条，标签真实、版本与审核表齐备；**人工抽检字段尚未填写** |
+| Web 工作台（四个页面） | ✅ 已接入 D02/D03 | 数据集、算法配置、检测分析、评测与白盒追溯；FastAPI 真实接口；未接入数据集返回 501 |
+| 自动化测试 | ✅ 30 passed | `pytest -q`，覆盖数据/指标/Golden/API/推理/参数校验 |
+| 部署与收尾文档 | ✅ 初稿 | `docs/` 下部署、TC01–TC26 测试记录、AI 使用记录、验收总报告、演示脚本 |
+| D01 DeepPCB | ⛔ 未接入 | 数据约 66MB，待 WiFi 下载后实现 YOLO 基线（TC01/08/09 等阻塞） |
+| D04 MIMII Pump 音频 | ⛔ 未接入 | 数据较大，待下载后实现音频基线（TC04/14–16 等阻塞） |
+| D05 跨工况 | ⛔ 选做未开始 | 依赖 D04 |
+| Git 远程 / Tag / 演示视频 | ⏳ 待本人完成 | 暂无远程地址与 Tag；演示脚本已就绪，需本人录屏 |
 
-> 说明：当前仓库**尚未放入真实数据集**，因此还没有产生任何真实准确率数字。
-> 这是有意为之——工单一票否决项禁止用训练集结果、Mock 或编造指标冒充 Baseline。
+> **工单 5.4 提示**：因 D01/D04 两个必做数据集尚未实际接入、Golden 人工核验未签字、Git 远程未配置，**当前不能宣称工单02整体验收通过**。详见 [`docs/MVP验收总报告.md`](docs/MVP验收总报告.md) 第 5–7 节。
 
 ---
 
-## 2. 目录结构
+## 2. 快速开始
+
+环境：Windows + Python 3.11 + PyTorch 2.4.1+cu121（开发机使用 `D:\Miniconda3\envs\yolo\python.exe`，RTX 4070）。
+
+```powershell
+Set-Location "D:\工单02"
+$py = "D:\Miniconda3\envs\yolo\python.exe"   # 或已激活的 python
+
+# 自动化测试
+& $py -m pytest -q
+
+# 数据准备（D02 需先把本机 MVTec bottle/screw 复制到 raw，详见部署文档）
+& $py scripts/prepare_d02.py --config d02_mvtec.yaml
+& $py scripts/prepare_d03.py
+& $py scripts/dedupe_leakage_d03.py
+
+# 训练（权重 *.pt 不进 Git，换机需重训或单独拷贝）
+& $py scripts/train_d02.py
+& $py scripts/train_d03.py
+
+# 评测（test / golden）
+& $py scripts/evaluate_d02.py --source test
+& $py scripts/evaluate_d02.py --source golden
+& $py scripts/evaluate_d03.py --source test_clean
+& $py scripts/evaluate_d03.py --source golden
+
+# 仅用已保存预测 CSV 复算 D03 指标（不加载模型，验证可复现）
+& $py scripts/evaluate_d03.py --from-predictions `
+  "experiments/predictions/D03_test_clean_resnet18-d03-v0.1.0_20261224_162838.csv"
+
+# 启动工作台：浏览器打开 http://127.0.0.1:8000/
+& $py -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
+```
+
+也可直接双击 **`启动工作台.bat`**（按脚本所在目录定位，优先使用 yolo 环境）。
+
+完整数据获取、权重路径、端口占用排查见 [`docs/部署运行文档.md`](docs/部署运行文档.md)。
+
+---
+
+## 3. 实测 Baseline 指标（真实测试集）
+
+| 数据集 | 来源 / run | 样本数 | 关键指标 |
+|---|---|---|---|
+| D02 | test `20261225_133811` | 243 | Image AUROC 0.9358，Pixel AUROC 0.9912，AUPRO 0.8948，F1 0.6468 |
+| D02 | golden `20261225_134303` | 100 | Image AUROC 0.9163，Pixel AUROC 0.9928，AUPRO 0.8924 |
+| D03 | test_clean `20261224_162838` | 651 | Accuracy 0.9954，Precision_NG 1.0，Recall_NG 0.9934，F1_NG 0.9967 |
+| D03 | golden `20261224_102347` | 100 | Accuracy 0.9900，F1_NG 0.9928 |
+
+D03 test_clean 混淆矩阵（OK/NG）：`[[198, 0], [3, 450]]`。
+所有指标可由 `experiments/predictions/` 下预测 CSV 与 `reports/metrics/` 下 JSON 重新计算。
+
+---
+
+## 4. 目录结构
 
 ```text
-industrial-qc-mvp/
-├── datasets/                 # D01~D05 原始/处理数据（大文件不进 Git）
-│   └── D03_Casting/{raw,processed,splits}
-├── golden_test_set/          # 黄金测试集 JSONL、人工审核、版本
-├── configs/                  # 各任务 YAML 配置（当前 d03_casting.yaml）
-├── models/                   # 权重与模型注册（*.pt 不进 Git）
-├── src/
-│   ├── common/               # 路径、配置、日志、种子、SQLite
-│   ├── data/                 # 数据解析、质检、划分、Golden 构建
-│   ├── vision/               # D01 YOLO / D02 PatchCore / D03 ResNet18
-│   ├── audio/                # D04/D05（后续）
-│   ├── evaluation/           # 指标、Badcase、报告
-│   └── api/                  # FastAPI 统一接口
-├── frontend/                 # 白盒调试工作台（四页面）
-├── tests/                    # pytest 用例（对应 TC 编号）
-├── experiments/              # 训练历史、预测 CSV、qc_mvp.db
-├── badcases/                 # 错误样本证据与根因记录
-├── reports/                  # 数据质量报告、评测报告、混淆矩阵
-├── data_versions/            # 数据集清单与版本 manifest
-├── scripts/                  # 下载/准备/训练/评测入口
-└── docs/                     # 部署、AI 使用记录、测试记录
+工单02/
+├─ configs/                # d02_mvtec.yaml 等配置（阈值/种子/配额）
+├─ src/
+│  ├─ data/                # D02/D03 解析、划分、Golden 构建
+│  ├─ vision/              # PatchCore、ResNet18 模型与训练
+│  ├─ evaluation/          # 指标、评测、Badcase 采集
+│  ├─ audio/               # D04 占位（未实现）
+│  └─ api/                 # FastAPI（main.py / schemas.py）
+├─ frontend/               # 四个页面 + assets/app.js
+├─ scripts/                # prepare/train/evaluate/download 入口
+├─ tests/                  # 30 项 pytest
+├─ datasets/               # 原始/处理数据（不入库；D01/D04/D05 为占位）
+├─ models/                 # *.pt 权重与模型注册（不入库）
+├─ golden_test_set/        # D02/D03 JSONL、人工审核 CSV、版本、changelog
+├─ experiments/predictions/# 逐样本预测 CSV（指标复算依据）
+├─ reports/                # 评测报告、指标 JSON、图、数据质量报告
+├─ badcases/               # 原图/GT/热力图/记录 JSON
+├─ data_versions/          # 数据 manifest
+├─ docs/                   # 部署、测试记录、AI 记录、总报告、演示脚本
+└─ 启动工作台.bat
 ```
 
 ---
 
-## 3. 环境安装
+## 5. 文档索引（`docs/`）
 
-已验证环境：Windows 11 + Python 3.11.18 + RTX 4070 Laptop（8GB）+ CUDA 12.1。
-
-```powershell
-conda activate yolo
-# 若需自建环境：
-# conda create -n qc python=3.11 -y
-# pip install torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
-
-pip install -r requirements.txt
-```
+1. [部署运行文档](docs/部署运行文档.md)：环境、数据/权重获取、训练评测、启动与端口排查。
+2. [测试执行记录 TC01–TC26](docs/测试执行记录_TC01-TC26.md)：逐条状态、证据路径、复现命令；D01/D04 用例如实标阻塞。
+3. [AI 工具使用记录](docs/AI工具使用记录.md)：AI01–AI06、三项实战任务、Prompt/产出/人工复核台账。
+4. [MVP 验收总报告](docs/MVP验收总报告.md)：16 项交付矩阵、10 条红线自查、补齐清单。
+5. [演示脚本与截图清单](docs/演示脚本与截图清单.md)：按工单 5.5 三步的录屏/截图操作脚本。
 
 ---
 
-## 4. D03 数据获取（需要 Kaggle 登录，约 7348 张）
+## 6. Golden 人工核验（不可跳过）
 
-数据集：**Casting Product Image Data for Quality Inspection**（水泵叶轮铸件，300×300 灰度，
-`train/test × ok_front/def_front`；训练 OK 2875 / NG 3758，测试 OK 262 / NG 453）。
+- `golden_test_set/review/D02_human_review.csv`
+- `golden_test_set/review/D03_human_review.csv`
 
-### 方式 A：浏览器下载（最简单）
-
-1. 登录 Kaggle，搜索 `casting product image data`（作者 Ravirajsinh Dabhi），或访问：
-   <https://www.kaggle.com/datasets/ravirajsinh45/real-life-industrial-dataset-of-casting-product>
-2. 点击 **Download** 得到 zip（约数百 MB）。
-3. 导入并自动解压归位：
-
-```powershell
-python scripts/download_d03.py --zip "C:\Users\你\Downloads\archive.zip"
-python scripts/download_d03.py --status
-```
-
-### 方式 B：Kaggle API
-
-将 `kaggle.json` 放到 `C:\Users\你\.kaggle\kaggle.json`，然后：
-
-```powershell
-pip install kaggle
-python scripts/download_d03.py --kaggle
-```
-
-> 原始 `raw/` 目录只读保留；脚本只读取与建立清单，不移动、不删除原图。
+当前 `reviewed_by/reviewed_at/结论` 为空，需本人抽检 ≥20% 并填写。**签字前 Golden 状态为 `pending`，不宣称已通过人工验收。**
 
 ---
 
-## 5. 一键跑通 D03 端到端闭环
+## 7. Git 与版本
 
-```powershell
-# 1) 解析 -> 质检 -> 分组防泄漏划分 -> manifest -> Golden 候选集
-python scripts/prepare_d03.py
-
-# 2) 训练 ResNet18（4070 上约数分钟~十几分钟，12 epoch）
-python scripts/train_d03.py
-
-# 3) 在官方测试集上评测（指标 + 预测CSV + 混淆矩阵 + Badcase + 报告）
-python scripts/evaluate_d03.py --source test
-
-# 4) 在 Golden Test Set 上评测
-python scripts/evaluate_d03.py --source golden
-
-# 5) 不加载模型，仅用已保存预测复算指标（验证 TC23 可复现）
-python scripts/evaluate_d03.py --from-predictions "experiments/predictions/<某个预测文件>.csv"
-```
-
-产物：
-
-- 划分：`datasets/D03_Casting/splits/{train,val,test}.csv`
-- 数据质量报告：`reports/data_quality_D03_v1.0.md`
-- Golden：`golden_test_set/D03_Casting/cases.jsonl`、`golden_test_set/review/D03_human_review.csv`
-- 权重/注册：`models/D03_Casting/`（`*.pt` 不进 Git）
-- 预测明细：`experiments/predictions/*.csv`
-- 评测报告：`reports/D03_evaluation_*.md`
-- Badcase：`badcases/D03/<run_id>/<badcase_id>/`（原图 + `record.json`）
-
-### Golden 人工核验（不可跳过）
-
-`prepare_d03.py` 生成的 Golden 标签来自官方目录，`review_status=pending_human_review`。
-请至少抽检 20%（CSV 中 `suggest_20pct_audit=yes`），在 `D03_human_review.csv` 填写
-`human_label/reviewer/review_date/agreement`。**人工核验完成前，报告不会声称 Golden 已全部核验。**
+- 分支：`main`（稳定）、`develop`（集成）、`feature/*`（数据/视觉/评测等）。
+- 提交信息遵循 Conventional Commits（`feat/fix/test/docs/refactor`）。
+- 计划 Tag（应在对应能力真正齐备后打，不提前空打）：
+  `v0.1.0` 数据接入、`v0.2.0` 多任务基线、`v0.3.0` 评测与 Golden、`v1.0.0` MVP 验收。
+- **待办**：创建远程仓库（Gitee/GitHub）、推送并补充仓库地址；当前仅本地 Git。
 
 ---
 
-## 6. 启动后端与工作台
+## 8. 后续：D01/D04 与工单03
 
-```powershell
-python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000
-```
-
-- 接口文档（Swagger）：<http://127.0.0.1:8000/docs>
-- 主要接口：
-  - `GET /api/datasets`、`GET /api/models`、`GET /api/evaluations`
-  - `POST /api/predict`（上传图片）、`POST /api/predict/path`
-  - `POST /api/tasks`（批量评测任务）、`GET /api/tasks/{id}`
-  - `GET /api/predictions?case_id=...`（结果反查数据/模型/参数/任务）
-  - `GET /api/badcases`、`GET /api/golden/D03`
-
-前端四页面工作台完成后由同一服务在根路径托管。
-
----
-
-## 7. 测试
-
-```powershell
-$env:QC_MVP_DB="$env:TEMP\qc_mvp_test.db"
-python -m pytest tests/ -q
-```
-
-当前覆盖：D03 标签/路径解析、损坏文件不崩溃、重复检测、分组防泄漏、种子复现，
-以及 API 参数校验（422）、模型缺失（404）、任务创建、追溯结构、未接入任务不返回 Mock（501）。
-
----
-
-## 8. 复现与版本
-
-- 数据划分种子、训练超参、git commit、CUDA/torch 版本均记录在
-  `experiments/D03/<run>/train_meta.json` 与 `models/D03_Casting/registry.jsonl`。
-- 分支：`main`（稳定）、`develop`（集成）、`feature/*`（数据/视觉/音频/UI/评测）。
-- 计划 Tag：`v0.1.0` 数据接入、`v0.2.0` 多任务基线、`v0.3.0` 评测与 Golden、`v1.0.0` MVP 验收。
-- 远程仓库：本地 Git 已初始化；推送到 Gitee/GitHub 后在此补充仓库地址。
-
----
-
-## 9. 后续复制到 D01/D02/D04
-
-D03 已沉淀“数据解析 → 划分 → Golden → 训练 → 评测 → Badcase → API → 报告”模板，
-其余任务按同一契约实现：
-
-- **D01 DeepPCB**：YOLO 检测，指标 mAP@0.5/P/R/F1，Badcase 聚焦小目标/相似缺陷/标注。
-- **D02 MVTec AD**：PatchCore，Image/Pixel AUROC，异常热力图与 Mask 定位。
-- **D04 MIMII Pump**：Log-Mel + CNN，AUROC/AUPRC/F1/Recall，噪声与误报漏报分析。
-- **D05 MIMII DUE（选做）**：按工况/环境分组统计指标衰减。
+- D01 DeepPCB：YOLO 检测，mAP@0.5/P/R/F1，检测类 Badcase（框/IoU/置信度）。
+- D04 MIMII Pump：音频特征与异常基线，AUROC/AUPRC/F1/Recall，波形频谱与工况对比。
+- 工单03（视觉增强/音频跨工况/多模态融合/VLM+RAG）尚未开工，且应在工单02同一测试集 Baseline 之上做对照优化；D02 当前最直接的优化靶子是 screw 微小缺陷高漏检与保守阈值。
