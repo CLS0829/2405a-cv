@@ -23,7 +23,7 @@ from typing import Any, Optional
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -568,6 +568,78 @@ def unified_vision_inspect_path(req: PathPredictRequest):
     except Exception as e:
         logger.exception("统一视觉路径推理失败")
         return _vision_error(500, "INFERENCE_FAILED", repr(e)[:200])
+
+
+# --------------------------------------------------------------------------- #
+# 工单03-1 任务4：精密测量服务
+# 上传图 + 测量规格(JSON) + 像素当量/标定名 -> 毫米尺寸、误差、公差判定。
+# 无像素当量、坏图或目标缺失时返回 UNKNOWN/4xx，绝不把像素距离冒充毫米。
+# --------------------------------------------------------------------------- #
+@app.post("/api/v1/measurement/measure")
+async def measurement_measure(
+    file: UploadFile = File(...),
+    specs: str = Form(...),
+    scale_mm_per_pixel: Optional[float] = Form(None),
+    calibration_name: Optional[str] = Form(None),
+    sample_id: Optional[str] = Form(None),
+    data_source: str = Form("real"),
+    polarity: str = Form("auto"),
+):
+    import cv2
+
+    from ..common.paths import CONFIGS_DIR
+    from ..vision.measurement import measure_image
+    from ..vision.measurement.calibration import CalibrationResult
+
+    raw = await file.read()
+    try:
+        arr = np.frombuffer(raw, dtype=np.uint8)
+        bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if bgr is None:
+            raise ValueError("image decode returned None")
+    except Exception:
+        return _vision_error(
+            400, "INVALID_IMAGE", "上传内容无法解析为有效图片（损坏或格式不支持）。")
+
+    try:
+        spec_list = json.loads(specs)
+        if not isinstance(spec_list, list) or not spec_list:
+            raise ValueError("specs 必须是非空 JSON 数组")
+    except Exception as e:
+        return _vision_error(
+            400, "INVALID_SPECS", f"测量规格 specs 非法: {repr(e)[:160]}")
+
+    calibration = None
+    if calibration_name:
+        # 只允许读取 configs/measurement 下的标定 JSON，杜绝路径穿越。
+        safe_name = Path(calibration_name).name
+        if not safe_name.endswith(".json"):
+            safe_name += ".json"
+        calib_path = CONFIGS_DIR / "measurement" / safe_name
+        if not calib_path.exists():
+            return _vision_error(
+                404, "CALIBRATION_NOT_FOUND",
+                f"标定文件不存在: configs/measurement/{safe_name}")
+        try:
+            calibration = CalibrationResult.load_json(calib_path)
+        except Exception as e:
+            return _vision_error(400, "INVALID_CALIBRATION",
+                                 f"标定文件无法解析: {repr(e)[:160]}")
+
+    try:
+        report = measure_image(
+            bgr,
+            spec_list,
+            scale_mm_per_pixel=scale_mm_per_pixel,
+            calibration=calibration,
+            sample_id=sample_id or file.filename,
+            data_source=data_source,
+            polarity=polarity,
+        )
+        return report
+    except Exception as e:
+        logger.exception("精密测量失败")
+        return _vision_error(500, "MEASUREMENT_FAILED", repr(e)[:200])
 
 
 # --------------------------------------------------------------------------- #

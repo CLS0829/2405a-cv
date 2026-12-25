@@ -1,0 +1,59 @@
+{
+  "_disclaimer": "合成测量演示规格：所有图像由算法按已知毫米尺寸渲染，仅用于验证标定/换算/边缘/几何/公差链路。这里的公差是与当前像素分辨率匹配的合成链路容差，不是真实计量精度；真实 ±0.10mm 目标必须用标定板和标准件 GT 重新验证。",
+  "scale_mm_per_pixel": 0.05,
+  "chessboard_pattern": [9, 6],
+  "square_size_mm": 25.0,
+  "cases": [
+    {
+      "name": "rect_ok",
+      "title": "矩形长宽合格件(旋转5度)",
+      "render": {"kind": "rect", "width_mm": 40.0, "height_mm": 20.0, "angle_deg": 5.0, "seed": 1},
+      "specs": [
+        {"item": "length_mm", "geometry": "length", "reference_mm": 40.0, "tolerance_min_mm": 39.8, "tolerance_max_mm": 40.2},
+        {"item": "width_mm", "geometry": "width", "reference_mm": 20.0, "tolerance_min_mm": 19.8, "tolerance_max_mm": 20.2}
+      ]
+    },
+    {
+      "name": "rect_ng_oversize",
+      "title": "矩形长度超差件(真实40.6mm,规格40±0.1)",
+      "render": {"kind": "rect", "width_mm": 40.6, "height_mm": 20.0, "angle_deg": 0.0, "seed": 2},
+      "specs": [
+        {"item": "length_mm", "geometry": "length", "reference_mm": 40.0, "tolerance_min_mm": 39.9, "tolerance_max_mm": 40.1}
+      ]
+    },
+    {
+      "name": "disc_with_hole",
+      "title": "圆环外径与内孔",
+      "render": {"kind": "disc", "outer_diameter_mm": 30.0, "inner_diameter_mm": 10.0, "seed": 3},
+      "specs": [
+        {"item": "outer_diameter_mm", "geometry": "diameter", "reference_mm": 30.0, "tolerance_min_mm": 29.9, "tolerance_max_mm": 30.1},
+        {"item": "hole_diameter_mm", "geometry": "hole_diameter", "reference_mm": 10.0, "tolerance_min_mm": 9.9, "tolerance_max_mm": 10.1}
+      ]
+    },
+    {
+      "name": "two_holes_spacing",
+      "title": "两孔中心距",
+      "render": {"kind": "two_holes", "center_distance_mm": 25.0, "diameter_mm": 6.0, "seed": 4},
+      "specs": [
+        {"item": "center_distance_mm", "geometry": "center_distance", "target": "two_outer", "reference_mm": 25.0, "tolerance_min_mm": 24.9, "tolerance_max_mm": 25.1}
+      ]
+    },
+    {
+      "name": "black_image_unknown",
+      "title": "全黑坏图必须UNKNOWN",
+      "render": {"kind": "black", "width_px": 640, "height_px": 480},
+      "specs": [
+        {"item": "length_mm", "geometry": "length", "reference_mm": 40.0, "tolerance_min_mm": 39.9, "tolerance_max_mm": 40.1}
+      ]
+    },
+    {
+      "name": "missing_scale_unknown",
+      "title": "缺少像素当量必须UNKNOWN",
+      "scale_mm_per_pixel": null,
+      "render": {"kind": "rect", "width_mm": 40.0, "height_mm": 20.0, "seed": 1},
+      "specs": [
+        {"item": "length_mm", "geometry": "length", "reference_mm": 40.0}
+      ]
+    }
+  ]
+}

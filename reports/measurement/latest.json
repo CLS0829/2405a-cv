@@ -1,0 +1,348 @@
+{
+  "data_source": "synthetic",
+  "generated_at": "2026-12-25T16:02:54",
+  "scale_mm_per_pixel": 0.05,
+  "disclaimer": "合成测量演示规格：所有图像由算法按已知毫米尺寸渲染，仅用于验证标定/换算/边缘/几何/公差链路。这里的公差是与当前像素分辨率匹配的合成链路容差，不是真实计量精度；真实 ±0.10mm 目标必须用标定板和标准件 GT 重新验证。",
+  "calibration_synthetic": {
+    "source": "synthetic",
+    "n_views": 8,
+    "reprojection_rms_px": 1.4077677770591974e-05,
+    "fx_relative_error": 1.0100979295657453e-07,
+    "fy_relative_error": 1.0065438952248465e-07,
+    "note": "合成理想投影，仅验证标定算法；真实重投影误差需实拍棋盘格。"
+  },
+  "cases": [
+    {
+      "name": "rect_ok",
+      "report": {
+        "sample_id": "rect_ok",
+        "task_type": "precision_measurement",
+        "data_source": "synthetic",
+        "calibrated": true,
+        "undistorted": false,
+        "scale_mm_per_pixel": 0.05,
+        "overall_status": "OK",
+        "image_quality": {
+          "ok": true,
+          "reasons": [],
+          "warnings": [],
+          "mean_brightness": 119.22538705137227,
+          "blur_laplacian_var": 193.37316144090465,
+          "contrast_std": 84.39196141884439
+        },
+        "warnings": [],
+        "measurements": [
+          {
+            "item": "length_mm",
+            "measured_mm": 40.098944,
+            "reference_mm": 40.0,
+            "tolerance_min_mm": 39.8,
+            "tolerance_max_mm": 40.2,
+            "status": "OK",
+            "unit": "mm",
+            "deviation_mm": 0.098944,
+            "error_abs_mm": 0.098944,
+            "error_rel": 0.002474,
+            "method": "opencv:length",
+            "data_source": "synthetic",
+            "calibrated": true,
+            "confidence": null,
+            "warnings": [
+              "合成图像结果，仅验证算法链路，不代表真实计量精度。"
+            ],
+            "message": null
+          },
+          {
+            "item": "width_mm",
+            "measured_mm": 20.074881,
+            "reference_mm": 20.0,
+            "tolerance_min_mm": 19.8,
+            "tolerance_max_mm": 20.2,
+            "status": "OK",
+            "unit": "mm",
+            "deviation_mm": 0.074881,
+            "error_abs_mm": 0.074881,
+            "error_rel": 0.003744,
+            "method": "opencv:width",
+            "data_source": "synthetic",
+            "calibrated": true,
+            "confidence": null,
+            "warnings": [
+              "合成图像结果，仅验证算法链路，不代表真实计量精度。"
+            ],
+            "message": null
+          }
+        ],
+        "title": "矩形长宽合格件(旋转5度)",
+        "ground_truth": {
+          "length": 40.0,
+          "width": 20.0
+        }
+      }
+    },
+    {
+      "name": "rect_ng_oversize",
+      "report": {
+        "sample_id": "rect_ng_oversize",
+        "task_type": "precision_measurement",
+        "data_source": "synthetic",
+        "calibrated": true,
+        "undistorted": false,
+        "scale_mm_per_pixel": 0.05,
+        "overall_status": "NG",
+        "image_quality": {
+          "ok": true,
+          "reasons": [],
+          "warnings": [],
+          "mean_brightness": 119.59958113181312,
+          "blur_laplacian_var": 193.52342532054553,
+          "contrast_std": 84.36026102572163
+        },
+        "warnings": [],
+        "measurements": [
+          {
+            "item": "length_mm",
+            "measured_mm": 40.678375,
+            "reference_mm": 40.0,
+            "tolerance_min_mm": 39.9,
+            "tolerance_max_mm": 40.1,
+            "status": "NG",
+            "unit": "mm",
+            "deviation_mm": 0.678375,
+            "error_abs_mm": 0.678375,
+            "error_rel": 0.016959,
+            "method": "opencv:length",
+            "data_source": "synthetic",
+            "calibrated": true,
+            "confidence": null,
+            "warnings": [
+              "合成图像结果，仅验证算法链路，不代表真实计量精度。"
+            ],
+            "message": "超上限 0.5784 mm（上限 40.1000）"
+          }
+        ],
+        "title": "矩形长度超差件(真实40.6mm,规格40±0.1)",
+        "ground_truth": {
+          "length": 40.6,
+          "width": 20.0
+        }
+      }
+    },
+    {
+      "name": "disc_with_hole",
+      "report": {
+        "sample_id": "disc_with_hole",
+        "task_type": "precision_measurement",
+        "data_source": "synthetic",
+        "calibrated": true,
+        "undistorted": false,
+        "scale_mm_per_pixel": 0.05,
+        "overall_status": "OK",
+        "image_quality": {
+          "ok": true,
+          "reasons": [],
+          "warnings": [],
+          "mean_brightness": 93.57110453648916,
+          "blur_laplacian_var": 193.22982741474442,
+          "contrast_std": 83.48727542458253
+        },
+        "warnings": [],
+        "measurements": [
+          {
+            "item": "outer_diameter_mm",
+            "measured_mm": 29.998898,
+            "reference_mm": 30.0,
+            "tolerance_min_mm": 29.9,
+            "tolerance_max_mm": 30.1,
+            "status": "OK",
+            "unit": "mm",
+            "deviation_mm": -0.001102,
+            "error_abs_mm": 0.001102,
+            "error_rel": 3.7e-05,
+            "method": "opencv:diameter",
+            "data_source": "synthetic",
+            "calibrated": true,
+            "confidence": null,
+            "warnings": [
+              "合成图像结果，仅验证算法链路，不代表真实计量精度。"
+            ],
+            "message": null
+          },
+          {
+            "item": "hole_diameter_mm",
+            "measured_mm": 9.996936,
+            "reference_mm": 10.0,
+            "tolerance_min_mm": 9.9,
+            "tolerance_max_mm": 10.1,
+            "status": "OK",
+            "unit": "mm",
+            "deviation_mm": -0.003064,
+            "error_abs_mm": 0.003064,
+            "error_rel": 0.000306,
+            "method": "opencv:hole_diameter",
+            "data_source": "synthetic",
+            "calibrated": true,
+            "confidence": null,
+            "warnings": [
+              "合成图像结果，仅验证算法链路，不代表真实计量精度。"
+            ],
+            "message": null
+          }
+        ],
+        "title": "圆环外径与内孔",
+        "ground_truth": {
+          "outer_diameter": 30.0,
+          "hole_diameter": 10.0
+        }
+      }
+    },
+    {
+      "name": "two_holes_spacing",
+      "report": {
+        "sample_id": "two_holes_spacing",
+        "task_type": "precision_measurement",
+        "data_source": "synthetic",
+        "calibrated": true,
+        "undistorted": false,
+        "scale_mm_per_pixel": 0.05,
+        "overall_status": "OK",
+        "image_quality": {
+          "ok": true,
+          "reasons": [],
+          "warnings": [],
+          "mean_brightness": 39.531554166666666,
+          "blur_laplacian_var": 190.55170811555558,
+          "contrast_std": 49.42101986335942
+        },
+        "warnings": [],
+        "measurements": [
+          {
+            "item": "center_distance_mm",
+            "measured_mm": 24.999174,
+            "reference_mm": 25.0,
+            "tolerance_min_mm": 24.9,
+            "tolerance_max_mm": 25.1,
+            "status": "OK",
+            "unit": "mm",
+            "deviation_mm": -0.000826,
+            "error_abs_mm": 0.000826,
+            "error_rel": 3.3e-05,
+            "method": "opencv:center_distance",
+            "data_source": "synthetic",
+            "calibrated": true,
+            "confidence": null,
+            "warnings": [
+              "合成图像结果，仅验证算法链路，不代表真实计量精度。"
+            ],
+            "message": null
+          }
+        ],
+        "title": "两孔中心距",
+        "ground_truth": {
+          "center_distance": 25.0,
+          "hole_diameter": 6.0
+        }
+      }
+    },
+    {
+      "name": "black_image_unknown",
+      "report": {
+        "sample_id": "black_image_unknown",
+        "task_type": "precision_measurement",
+        "data_source": "synthetic",
+        "calibrated": true,
+        "undistorted": false,
+        "scale_mm_per_pixel": 0.05,
+        "overall_status": "UNKNOWN",
+        "image_quality": {
+          "ok": false,
+          "reasons": [
+            "大面积欠曝/全黑（暗像素占比 100.00%），边缘可能丢失",
+            "严重失焦/模糊（Laplacian 方差 0.00），边缘定位不可信"
+          ],
+          "warnings": [],
+          "mean_brightness": 0.0,
+          "blur_laplacian_var": 0.0,
+          "contrast_std": 0.0
+        },
+        "warnings": [],
+        "measurements": [
+          {
+            "item": "length_mm",
+            "measured_mm": null,
+            "reference_mm": 40.0,
+            "tolerance_min_mm": 39.9,
+            "tolerance_max_mm": 40.1,
+            "status": "UNKNOWN",
+            "unit": "mm",
+            "deviation_mm": null,
+            "error_abs_mm": null,
+            "error_rel": null,
+            "method": "opencv:length",
+            "data_source": "synthetic",
+            "calibrated": true,
+            "confidence": null,
+            "warnings": [
+              "大面积欠曝/全黑（暗像素占比 100.00%），边缘可能丢失",
+              "严重失焦/模糊（Laplacian 方差 0.00），边缘定位不可信"
+            ],
+            "message": "图像质量不合格，未输出尺寸；请检查光照/对焦/遮挡后重拍。"
+          }
+        ],
+        "title": "全黑坏图必须UNKNOWN",
+        "ground_truth": null
+      }
+    },
+    {
+      "name": "missing_scale_unknown",
+      "report": {
+        "sample_id": "missing_scale_unknown",
+        "task_type": "precision_measurement",
+        "data_source": "synthetic",
+        "calibrated": false,
+        "undistorted": false,
+        "scale_mm_per_pixel": null,
+        "overall_status": "UNKNOWN",
+        "image_quality": {
+          "ok": true,
+          "reasons": [],
+          "warnings": [],
+          "mean_brightness": 119.32974313863477,
+          "blur_laplacian_var": 193.24921703555634,
+          "contrast_std": 84.39392798157469
+        },
+        "warnings": [
+          "未提供像素当量/标定尺度，所有尺寸项为 UNKNOWN；需标定或已知参考件。"
+        ],
+        "measurements": [
+          {
+            "item": "length_mm",
+            "measured_mm": null,
+            "reference_mm": 40.0,
+            "tolerance_min_mm": null,
+            "tolerance_max_mm": null,
+            "status": "UNKNOWN",
+            "unit": "mm",
+            "deviation_mm": null,
+            "error_abs_mm": null,
+            "error_rel": null,
+            "method": "opencv:length",
+            "data_source": "synthetic",
+            "calibrated": false,
+            "confidence": null,
+            "warnings": [
+              "未提供像素当量/标定尺度，所有尺寸项为 UNKNOWN；需标定或已知参考件。",
+              "缺少像素-毫米映射：请提供标定结果、已知参考尺寸或像素当量，不能把像素距离直接作为毫米输出。"
+            ],
+            "message": "缺少像素-毫米映射：请提供标定结果、已知参考尺寸或像素当量，不能把像素距离直接作为毫米输出。"
+          }
+        ],
+        "title": "缺少像素当量必须UNKNOWN",
+        "ground_truth": {
+          "length": 40.0,
+          "width": 20.0
+        }
+      }
+    }
+  ]
+}

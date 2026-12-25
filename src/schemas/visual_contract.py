@@ -53,7 +53,11 @@ class Defect(BaseModel):
 
 
 class Measurement(BaseModel):
-    """单项目尺寸测量与公差判定，单位统一为 mm。"""
+    """单项目尺寸测量与公差判定，单位统一为 mm。
+
+    误差/方法/数据来源为工单03-1 任务4 要求的扩展字段，均可选，
+    不破坏工单03-0 的核心结构；无法测量时 measured_mm=None、status=UNKNOWN。
+    """
 
     item: str
     measured_mm: Optional[float] = None
@@ -61,6 +65,18 @@ class Measurement(BaseModel):
     tolerance_min_mm: Optional[float] = None
     tolerance_max_mm: Optional[float] = None
     status: str = STATUS_UNKNOWN
+    unit: str = "mm"
+    # 带符号偏差（测量-标准）、绝对误差、相对误差（相对标准值）
+    deviation_mm: Optional[float] = None
+    error_abs_mm: Optional[float] = None
+    error_rel: Optional[float] = None
+    # 测量方法/几何类型、数据来源（synthetic/real/unknown）、是否已标定
+    method: Optional[str] = None
+    data_source: Optional[str] = None
+    calibrated: Optional[bool] = None
+    confidence: Optional[float] = None
+    warnings: List[str] = Field(default_factory=list)
+    message: Optional[str] = None
 
 
 class Classification(BaseModel):
