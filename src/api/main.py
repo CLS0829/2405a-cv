@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import io
 import json
 import re
 import threading
@@ -24,7 +25,7 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 
@@ -37,6 +38,11 @@ from ..common.paths import (BADCASES_DIR, DATASETS_DIR, DATA_VERSIONS_DIR,
 from ..vision.d02_dataset import overlay_heatmap, resolve_path as d02_resolve_path
 from ..vision.patchcore_d02 import D02Predictor, ModelNotFoundError as D02ModelNotFound
 from ..vision.predict_d03 import D03Predictor, ModelNotFoundError
+from ..schemas.visual_contract import (
+    VisualInspectionResponse,
+    visual_from_d02,
+    visual_from_d03,
+)
 from .schemas import BatchTaskRequest, PathPredictRequest
 
 logger = get_logger("api")
@@ -458,6 +464,110 @@ def _lookup_ground_truth(dataset_id: str, case_id: Optional[str], input_path: st
     except Exception:
         return None
     return None
+
+
+# --------------------------------------------------------------------------- #
+# 工单03-1 任务⑤：统一视觉结果 Schema 服务化（/api/v1/vision/inspect）
+# D02/D03 走与旧端点相同的预测器与热力图逻辑，仅在出口统一封装；不伪造 bbox/尺寸。
+# --------------------------------------------------------------------------- #
+def _vision_error(status_code: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status_code,
+        content={"ok": False, "error": {"code": code, "message": message}},
+    )
+
+
+@app.post("/api/v1/vision/inspect", response_model=VisualInspectionResponse)
+async def unified_vision_inspect(
+    dataset_id: str = "D03",
+    category: Optional[str] = None,
+    model_version: Optional[str] = None,
+    sample_id: Optional[str] = None,
+    file: UploadFile = File(...),
+):
+    """上传单张图片，返回工单03-1 统一视觉契约 JSON。"""
+    if dataset_id not in ("D02", "D03"):
+        # D01 检测模型未接入：明确 501，绝不返回 Mock 检测框。
+        return _vision_error(
+            501, "NOT_IMPLEMENTED",
+            f"{dataset_id} 统一视觉接口当前支持 D02/D03；D01 待数据与检测模型接入。")
+
+    raw = await file.read()
+    try:
+        img = Image.open(io.BytesIO(raw))
+        img.load()
+        rgb = img.convert("RGB")
+    except Exception:
+        # V12：损坏图片/错误格式返回 400 结构化错误，服务进程不崩溃。
+        return _vision_error(
+            400, "INVALID_IMAGE", "上传内容无法解析为有效图片（损坏或格式不支持）。")
+
+    try:
+        if dataset_id == "D02":
+            cat = _validate_d02_category(category)
+            output, anomaly_map = _get_d02_predictor(model_version) \
+                .predict_pil_with_map(rgb, cat)
+            heat_rel, heat_url = _save_d02_heatmap(rgb, anomaly_map)
+            output["heatmap_path"] = heat_rel
+            output["heatmap_url"] = heat_url
+            response = visual_from_d02(output, sample_id=sample_id or file.filename)
+        else:
+            output = _get_predictor(model_version).predict_pil(rgb)
+            response = visual_from_d03(output, sample_id=sample_id or file.filename)
+
+        output["input_path"] = file.filename
+        gt = _lookup_ground_truth(dataset_id, sample_id, file.filename)
+        _record_prediction(dataset_id, sample_id, file.filename, output, ground_truth=gt)
+        return response
+    except HTTPException:
+        raise
+    except (ModelNotFoundError, D02ModelNotFound) as e:
+        logger.warning("统一视觉接口模型缺失: %s", e)
+        return _vision_error(404, "MODEL_NOT_FOUND", str(e))
+    except Exception as e:
+        logger.exception("统一视觉推理失败")
+        return _vision_error(500, "INFERENCE_FAILED", repr(e)[:200])
+
+
+@app.post("/api/v1/vision/inspect/path", response_model=VisualInspectionResponse)
+def unified_vision_inspect_path(req: PathPredictRequest):
+    """按服务器本地路径推理，返回统一契约（批量复现/演示用）。"""
+    if req.dataset_id not in ("D02", "D03"):
+        return _vision_error(
+            501, "NOT_IMPLEMENTED",
+            f"{req.dataset_id} 统一视觉接口当前支持 D02/D03。")
+    try:
+        if req.dataset_id == "D02":
+            cat = _validate_d02_category(req.category)
+            image_path = d02_resolve_path(req.input_path)
+            if not image_path.exists():
+                raise FileNotFoundError(f"输入图片不存在: {image_path}")
+            with Image.open(image_path) as im:
+                rgb = im.convert("RGB")
+                output, anomaly_map = _get_d02_predictor(None) \
+                    .predict_pil_with_map(rgb, cat)
+                heat_rel, heat_url = _save_d02_heatmap(rgb, anomaly_map)
+            output["heatmap_path"] = heat_rel
+            output["heatmap_url"] = heat_url
+            output["input_path"] = req.input_path
+            response = visual_from_d02(output, sample_id=req.case_id)
+        else:
+            output = _get_predictor(None).predict_path(req.input_path)
+            response = visual_from_d03(output, sample_id=req.case_id)
+
+        gt = _lookup_ground_truth(req.dataset_id, req.case_id, req.input_path)
+        _record_prediction(req.dataset_id, req.case_id, req.input_path, output,
+                           ground_truth=gt)
+        return response
+    except HTTPException:
+        raise
+    except (ModelNotFoundError, D02ModelNotFound) as e:
+        return _vision_error(404, "MODEL_NOT_FOUND", str(e))
+    except FileNotFoundError as e:
+        return _vision_error(400, "FILE_NOT_FOUND", str(e))
+    except Exception as e:
+        logger.exception("统一视觉路径推理失败")
+        return _vision_error(500, "INFERENCE_FAILED", repr(e)[:200])
 
 
 # --------------------------------------------------------------------------- #
