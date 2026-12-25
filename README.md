@@ -32,7 +32,7 @@
 环境：Windows + Python 3.11 + PyTorch 2.4.1+cu121（开发机使用 `D:\Miniconda3\envs\yolo\python.exe`，RTX 4070）。
 
 ```powershell
-Set-Location "D:\工单02"
+Set-Location "C:\Users\caolisheng\Desktop\工单\工单02"
 $py = "D:\Miniconda3\envs\yolo\python.exe"   # 或已激活的 python
 
 # 自动化测试

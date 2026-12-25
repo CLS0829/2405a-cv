@@ -1,6 +1,6 @@
 # 工业产品智能质检系统 MVP 验收总报告（工单02）
 
-- 项目根目录：`D:\工单02`
+- 项目根目录：`C:\Users\caolisheng\Desktop\工单\工单02`
 - 报告日期：2026-12-25
 - 当前版本：D02 `patchcore-d02-v0.1.0`、D03 `resnet18-d03-v0.1.0`
 - 代码状态：`main` 分支，20 个 Conventional Commits 提交，工作区干净（本批文档提交后更新）
@@ -153,7 +153,7 @@ test_clean 混淆矩阵（顺序 OK/NG）：`[[198, 0], [3, 450]]`，即 3 个 N
 ## 8. 复现命令
 
 ```powershell
-Set-Location "D:\工单02"
+Set-Location "C:\Users\caolisheng\Desktop\工单\工单02"
 $py = "D:\Miniconda3\envs\yolo\python.exe"
 
 & $py -m pytest -q
