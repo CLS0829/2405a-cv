@@ -26,12 +26,18 @@ logger = get_logger("d02_train")
 def train(config_name: str = "d02_mvtec.yaml",
           model_version: str | None = None,
           image_size: int | None = None,
-          do_register: bool = True) -> dict:
+          do_register: bool = True,
+          sample_seed: int | None = None) -> dict:
     cfg = load_config(config_name)
     if image_size is not None:
         # 工单03-1 分辨率对照实验：允许在不改基线 yaml 的情况下临时覆盖输入尺寸。
         cfg["dataset"]["image_size"] = int(image_size)
-    set_seed(int(cfg.get("split", {}).get("seed", 42)))
+    # split_seed 只对应已固化的数据划分；记忆库子采样随机性单独由 sample_seed 控制，
+    # 多种子稳健性实验不得改变 train/val/test 划分。
+    split_seed = int(cfg.get("split", {}).get("seed", 42))
+    if sample_seed is None:
+        sample_seed = split_seed
+    set_seed(split_seed)
 
     splits = resolve_project_path(cfg["dataset"]["splits_dir"])
     train_df = pd.read_csv(splits / "train.csv")
@@ -56,7 +62,7 @@ def train(config_name: str = "d02_mvtec.yaml",
         if not paths:
             raise RuntimeError(f"train.csv 中没有类别 {cat} 的样本")
         n_raw, n_keep = core.fit_category(
-            cat, paths, seed=int(cfg["split"]["seed"]))
+            cat, paths, seed=sample_seed)
         fit_stats[cat] = {"raw_patches": n_raw, "memory_patches": n_keep}
 
     logger.info("用 %d 张 val 正常图校准阈值……", len(val_df))
@@ -76,6 +82,8 @@ def train(config_name: str = "d02_mvtec.yaml",
         "val_csv": cfg["dataset"]["splits_dir"] + "/val.csv",
         "image_size": int(cfg["dataset"]["image_size"]),
         "experimental": bool(model_version),
+        "split_seed": split_seed,
+        "sample_seed": int(sample_seed),
     }
     core.save(version_dir, extra_meta=extra_meta)
     meta = json.loads((version_dir / "meta.json").read_text(encoding="utf-8"))
@@ -107,12 +115,15 @@ def main() -> int:
                     help="覆盖输入分辨率（工单03-1 微小缺陷分辨率对照）")
     ap.add_argument("--no-register", action="store_true",
                     help="只写版本目录，不更新 latest.json/registry")
+    ap.add_argument("--sample-seed", type=int, default=None,
+                    help="记忆库子采样随机种子（默认同 split seed=42）；不改变数据划分")
     args = ap.parse_args()
     result = train(
         args.config,
         model_version=args.version,
         image_size=args.image_size,
         do_register=not args.no_register,
+        sample_seed=args.sample_seed,
     )
     print(json.dumps({
         "model_version": result["model_version"],

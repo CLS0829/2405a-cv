@@ -1,0 +1,29 @@
+{
+  "badcase_id": "D02_LOC_0008",
+  "dataset_id": "D02",
+  "case_id": "D02_TEST_0056",
+  "problem_type": "定位偏差：图像判对但像素IoU低",
+  "input_sample": "badcases/D02/20261225_150305/D02_LOC_0008/input.png",
+  "input_original_path": "datasets/D02_MVTecAD/raw/mvtec_anomaly_detection/bottle/test/contamination/014.png",
+  "ground_truth": {
+    "label": "anomaly",
+    "defect_type": "contamination",
+    "mask_path": "datasets/D02_MVTecAD/raw/mvtec_anomaly_detection/bottle/ground_truth/contamination/014_mask.png",
+    "anomaly_area_ratio": 0.006702469135802469
+  },
+  "actual_output": {
+    "label": "anomaly",
+    "anomaly_score": 3.626312,
+    "threshold_image": 1.75678,
+    "iou": 0.07471388469013172
+  },
+  "expected_output": {
+    "label": "anomaly",
+    "must_localize": true
+  },
+  "root_cause_hypothesis": "图像级已判为异常，但像素定位 IoU=0.075 偏低。可能原因（待人工确认）：异常区域过小被平滑/上采样稀释，像素阈值（正常 val 99.9% 分位）不适配，或热力图响应分散到相似纹理；需对照 GT Mask 确认是阈值问题还是特征定位问题。",
+  "improvement_direction": "保留高分辨率特征与边缘保持平滑，单独校准像素阈值，03-1 做定位增强与分割式评估。",
+  "root_cause_status": "hypothesis_pending_human_verification",
+  "model_version": "patchcore-d02-v0.2.0-res224-s123",
+  "created_at": "2026-12-25T15:03:24"
+}

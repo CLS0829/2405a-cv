@@ -1,0 +1,108 @@
+{
+  "image_auroc": 0.9355971896955504,
+  "pixel_auroc": 0.991188433777946,
+  "aupro": 0.8933935001428365,
+  "image_precision": 1.0,
+  "image_recall": 0.489010989010989,
+  "image_f1": 0.6568265682656826,
+  "accuracy": 0.6172839506172839,
+  "confusion_matrix": [
+    [
+      61,
+      0
+    ],
+    [
+      93,
+      89
+    ]
+  ],
+  "support": {
+    "normal": 61,
+    "anomaly": 182
+  },
+  "per_category": {
+    "bottle": {
+      "n": 83,
+      "image_auroc": 1.0,
+      "threshold": 1.7600515961647034,
+      "confusion_matrix": [
+        [
+          20,
+          0
+        ],
+        [
+          0,
+          63
+        ]
+      ],
+      "recall": 1.0
+    },
+    "screw": {
+      "n": 160,
+      "image_auroc": 0.8534535765525723,
+      "threshold": 2.302010889053345,
+      "confusion_matrix": [
+        [
+          41,
+          0
+        ],
+        [
+          93,
+          26
+        ]
+      ],
+      "recall": 0.2184873949579832
+    }
+  },
+  "per_defect": {
+    "broken_large": {
+      "n": 20,
+      "detected": 20,
+      "recall": 1.0
+    },
+    "broken_small": {
+      "n": 22,
+      "detected": 22,
+      "recall": 1.0
+    },
+    "contamination": {
+      "n": 21,
+      "detected": 21,
+      "recall": 1.0
+    },
+    "manipulated_front": {
+      "n": 24,
+      "detected": 2,
+      "recall": 0.08333333333333333
+    },
+    "scratch_head": {
+      "n": 24,
+      "detected": 3,
+      "recall": 0.125
+    },
+    "scratch_neck": {
+      "n": 25,
+      "detected": 16,
+      "recall": 0.64
+    },
+    "thread_side": {
+      "n": 23,
+      "detected": 1,
+      "recall": 0.043478260869565216
+    },
+    "thread_top": {
+      "n": 23,
+      "detected": 4,
+      "recall": 0.17391304347826086
+    }
+  },
+  "thresholds_image": {
+    "bottle": 1.7600515961647034,
+    "screw": 2.302010889053345
+  },
+  "thresholds_pixel": {
+    "bottle": 1.7037147283554077,
+    "screw": 2.1154139041900635
+  },
+  "pixel_resolution": 224
+}

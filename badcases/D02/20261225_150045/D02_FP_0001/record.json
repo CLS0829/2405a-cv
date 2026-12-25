@@ -1,0 +1,29 @@
+{
+  "badcase_id": "D02_FP_0001",
+  "dataset_id": "D02",
+  "case_id": "D02_TEST_0107",
+  "problem_type": "误报(FP)：正常被判异常",
+  "input_sample": "badcases/D02/20261225_150045/D02_FP_0001/input.png",
+  "input_original_path": "datasets/D02_MVTecAD/raw/mvtec_anomaly_detection/screw/test/good/024.png",
+  "ground_truth": {
+    "label": "normal",
+    "defect_type": "good",
+    "mask_path": "",
+    "anomaly_area_ratio": 0.0
+  },
+  "actual_output": {
+    "label": "anomaly",
+    "anomaly_score": 2.291049,
+    "threshold_image": 2.290596,
+    "iou": 0.0
+  },
+  "expected_output": {
+    "label": "normal",
+    "must_localize": false
+  },
+  "root_cause_hypothesis": "正常样本分数 2.291 达到阈值 2.291。可能原因（待人工确认）：正常纹理/光照/角度变化落在记忆库覆盖不足区域，或记忆库子采样丢失了该正常模式。",
+  "improvement_direction": "补充该类正常变化样本、扩大记忆库或 coreset 覆盖，复核是否为标注噪声。",
+  "root_cause_status": "hypothesis_pending_human_verification",
+  "model_version": "patchcore-d02-v0.2.0-res256-s123",
+  "created_at": "2026-12-25T15:01:04"
+}

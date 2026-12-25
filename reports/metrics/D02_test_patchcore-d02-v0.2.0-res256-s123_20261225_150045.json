@@ -1,0 +1,108 @@
+{
+  "image_auroc": 0.9174022698612863,
+  "pixel_auroc": 0.9917690506720678,
+  "aupro": 0.9027148283820147,
+  "image_precision": 0.9903846153846154,
+  "image_recall": 0.5659340659340659,
+  "image_f1": 0.7202797202797203,
+  "accuracy": 0.6707818930041153,
+  "confusion_matrix": [
+    [
+      60,
+      1
+    ],
+    [
+      79,
+      103
+    ]
+  ],
+  "support": {
+    "normal": 61,
+    "anomaly": 182
+  },
+  "per_category": {
+    "bottle": {
+      "n": 83,
+      "image_auroc": 1.0,
+      "threshold": 1.8375799655914307,
+      "confusion_matrix": [
+        [
+          20,
+          0
+        ],
+        [
+          0,
+          63
+        ]
+      ],
+      "recall": 1.0
+    },
+    "screw": {
+      "n": 160,
+      "image_auroc": 0.812051649928264,
+      "threshold": 2.2905958485603333,
+      "confusion_matrix": [
+        [
+          40,
+          1
+        ],
+        [
+          79,
+          40
+        ]
+      ],
+      "recall": 0.33613445378151263
+    }
+  },
+  "per_defect": {
+    "broken_large": {
+      "n": 20,
+      "detected": 20,
+      "recall": 1.0
+    },
+    "broken_small": {
+      "n": 22,
+      "detected": 22,
+      "recall": 1.0
+    },
+    "contamination": {
+      "n": 21,
+      "detected": 21,
+      "recall": 1.0
+    },
+    "manipulated_front": {
+      "n": 24,
+      "detected": 4,
+      "recall": 0.16666666666666666
+    },
+    "scratch_head": {
+      "n": 24,
+      "detected": 8,
+      "recall": 0.3333333333333333
+    },
+    "scratch_neck": {
+      "n": 25,
+      "detected": 18,
+      "recall": 0.72
+    },
+    "thread_side": {
+      "n": 23,
+      "detected": 2,
+      "recall": 0.08695652173913043
+    },
+    "thread_top": {
+      "n": 23,
+      "detected": 8,
+      "recall": 0.34782608695652173
+    }
+  },
+  "thresholds_image": {
+    "bottle": 1.8375799655914307,
+    "screw": 2.2905958485603333
+  },
+  "thresholds_pixel": {
+    "bottle": 1.778659462928772,
+    "screw": 2.178856372833252
+  },
+  "pixel_resolution": 256
+}
