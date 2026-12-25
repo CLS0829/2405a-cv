@@ -21,7 +21,7 @@ const META = {
   D05: { name: "MIMII DUE", task: "跨工况泛化（选做）", input: "音频 + 工况/域标签", base: "同 D04 对照", must: "各工况指标对照", access: "选做登记，D01–D04 完成后再接入。" },
 };
 
-let DATASETS = [], EVALS = [], GOLDEN = null, selected = "D03";
+let DATASETS = [], EVALS = [], GOLDEN = null, GOLDEN_D02 = null, selected = "D03";
 
 function checkItem(ok, title, desc) {
   const icon = ok === true ? "✅" : ok === "warn" ? "⚠️" : "⬜";
@@ -119,6 +119,88 @@ function d03Detail(d) {
   </div>`;
 }
 
+function d02Detail(d, g) {
+  const s = (d.stats_json && d.stats_json.total_images) ? d.stats_json : {};
+  const sc = s.split_counts || {};
+  const area = s.anomaly_area_ratio || {};
+  const cov = g && g.meta ? g.meta.gt_coverage : null;
+  const hr = g && g.meta ? g.meta.human_review : null;
+  const pct3 = x => (x === null || x === undefined) ? "—" : (x*100).toFixed(3) + "%";
+  const fileLinks = [
+    ["全量样本清单", "datasets/D02_MVTecAD/processed/all_samples.csv"],
+    ["训练集（仅正常）", "datasets/D02_MVTecAD/splits/train.csv"],
+    ["验证集（阈值校准）", "datasets/D02_MVTecAD/splits/val.csv"],
+    ["官方测试集", "datasets/D02_MVTecAD/splits/test.csv"],
+    ["数据质量报告", "reports/data_quality_D02_v1.0.md"],
+  ];
+  return `
+  <div class="grid cols-4">
+    <div class="metric"><div class="k">采用图像</div><div class="v">${s.total_images ?? "—"}</div><div class="d">bottle + screw，原始分辨率 900/1024</div></div>
+    <div class="metric"><div class="k">损坏 / 重复组</div><div class="v green">${s.corrupt_images ?? 0} / ${s.duplicate_md5_groups ?? 0}</div><div class="d">重复行 ${s.duplicate_rows ?? 0}</div></div>
+    <div class="metric"><div class="k">缺陷像素 Mask</div><div class="v blue">${s.defect_with_mask ?? "—"}</div><div class="d">缺失 ${s.defect_missing_mask ?? 0}，全部可定位</div></div>
+    <div class="metric"><div class="k">测试集</div><div class="v">${sc.test ?? "—"}</div><div class="d">train ${sc.train ?? "—"} / val ${sc.val ?? "—"}（val 仅校准阈值）</div></div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h3>官方划分与缺陷类型 <span class="hint">seed=42 · MVTec 官方 train/test</span></h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>集合</th><th>样本数</th><th>用途</th></tr></thead>
+        <tbody>
+          <tr><td><b>train</b></td><td class="mono">${sc.train ?? "—"}</td><td class="small">仅正常样本，构建 PatchCore 记忆库</td></tr>
+          <tr><td><b>val</b></td><td class="mono">${sc.val ?? "—"}</td><td class="small">train 正常分层切出，仅确定阈值</td></tr>
+          <tr><td><b>test</b></td><td class="mono">${sc.test ?? "—"}</td><td class="small">独立测试，不参与记忆库与阈值</td></tr>
+        </tbody></table></div>
+      <div class="small muted mt12">缺陷类型（${(s.defect_types||[]).length}）：
+        ${(s.defect_types||[]).map(t=>`<span class="badge outline" style="margin:2px">${QC.esc(t)}</span>`).join("")}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>缺陷 Mask 面积分布（占整图比例）</h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>最小</th><th>P25</th><th>中位</th><th>P75</th><th>最大</th></tr></thead>
+        <tbody><tr class="mono">
+          <td>${pct3(area.min)}</td><td>${pct3(area.p25)}</td><td>${pct3(area.median)}</td>
+          <td>${pct3(area.p75)}</td><td>${pct3(area.max)}</td>
+        </tr></tbody></table></div>
+      <div class="notice mt12">面积跨度从约 0.1% 的微小划痕到 27% 的大面积破损，天然覆盖
+        <b>GT06 局部异常</b>与<b>GT07 微小异常</b>定位考核。</div>
+    </div>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h3>Golden Test Set</h3>
+      ${g ? `<div class="kv">
+        <div class="k">版本 / 数量</div><div class="v">${QC.esc(g.meta.version)} · ${g.total} 条（seed ${g.meta.sampling_seed}）</div>
+        <div class="k">场景覆盖</div><div class="v">GT05 正常 ${cov?.GT05_normal ?? "—"} · GT06 局部 ${cov?.GT06_local_defect ?? "—"} · GT07 微小 ${cov?.GT07_tiny_defect ?? "—"} · 大面积 ${cov?.large_defect ?? "—"}</div>
+        <div class="k">抽样方式</div><div class="v small">仅按官方标签/类型/Mask 面积分层，不读取模型分数</div>
+        <div class="k">人工审核</div><div class="v"><span class="badge amber">${QC.esc(hr ? hr.status : "pending")}</span>
+          建议至少 ${hr?.suggested_audit_count ?? 20} 条，当前记录 ${hr?.audited_count ?? 0} 条，<b>需本人签字</b></div>
+      </div>
+      <div class="flex mt12">
+        <a class="btn sm ghost" href="${QC.artUrl("golden_test_set/D02_MVTecAD/cases.jsonl")}" target="_blank">cases.jsonl</a>
+        <a class="btn sm ghost" href="${QC.artUrl("golden_test_set/review/D02_human_review.csv")}" target="_blank">人工审核表 CSV</a>
+        <a class="btn sm ghost" href="${QC.artUrl("golden_test_set/versions/D02_v1.0.json")}" target="_blank">版本清单</a>
+      </div>` : QC.emptyBox("Golden 尚未构建")}
+    </div>
+
+    <div class="card">
+      <h3>目录与版本文件</h3>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>产物</th><th>文件</th></tr></thead>
+        <tbody>
+        ${fileLinks.map(([label,p])=>`<tr>
+          <td>${label}</td>
+          <td class="mono small"><a href="${QC.artUrl(p)}" target="_blank">${QC.esc(p.split("/").pop())}</a></td>
+        </tr>`).join("")}
+        </tbody></table></div>
+      <div class="small muted mt8">数据来源：MVTec AD 官方 bottle/screw；原始图片不入库 Git，仅清单/划分/报告入库。</div>
+    </div>
+  </div>`;
+}
+
 function pendingDetail(id, d) {
   const m = META[id];
   return `
@@ -159,7 +241,7 @@ function render() {
           }).join("")}
           </tbody></table></div>
       </div>
-      <div id="detail">${selected==="D03" ? d03Detail(d) : pendingDetail(selected,d)}</div>
+      <div id="detail">${selected==="D03" ? d03Detail(d,GOLDEN) : selected==="D02" ? d02Detail(d,GOLDEN_D02) : pendingDetail(selected,d)}</div>
     </div>
     <div class="footer-decl">目录、样本数、重复与划分均由数据准备脚本扫描真实文件生成；未接入数据集仅展示工单规定的接入要求，不展示虚构分布。</div>
   `;
@@ -169,10 +251,11 @@ async function main() {
   selected = (location.hash || "#D03").slice(1);
   if (!META[selected]) selected = "D03";
   window.addEventListener("hashchange", () => { selected=(location.hash||"#D03").slice(1); render(); });
-  [DATASETS, EVALS, GOLDEN] = await Promise.all([
+  [DATASETS, EVALS, GOLDEN, GOLDEN_D02] = await Promise.all([
     QC.api.get("/api/datasets").catch(()=>[]),
     QC.api.get("/api/evaluations").catch(()=>[]),
     QC.api.get("/api/golden/D03").catch(()=>null),
+    QC.api.get("/api/golden/D02").catch(()=>null),
   ]);
   render();
 }

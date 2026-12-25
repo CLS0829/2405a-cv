@@ -13,47 +13,97 @@
 QC.mountChrome("evaluation.html");
 const el = document.getElementById("page-content");
 
-let evals = [], badcases = [], bcFilter = "all";
+let evals = [], badcases = [];
+let ds = "D03", bcFilter = "all";
 
-function cmUrl(e) {
+const SOURCES = {
+  D03: [
+    ["test_clean", "test_clean 去泄漏集（推荐泛化口径）"],
+    ["test", "test 官方全量（含跨集重复）"],
+    ["golden", "Golden Set（人工审核进行中）"],
+  ],
+  D02: [
+    ["test", "test 官方全量（bottle+screw，243）"],
+    ["golden", "Golden Set（100，含微小/局部异常加权）"],
+  ],
+};
+
+function figUrl(e, kind) {
   if (!e.report_path) return "";
-  const base = e.report_path.split("/").pop();
-  const fig = "D03_cm_" + base.replace("D03_evaluation_", "").replace(/\.md$/, ".png");
+  const file = e.report_path.split("/").pop();
+  const fig = file.replace(`${e.dataset_id}_evaluation_`, `${e.dataset_id}_${kind}_`)
+                  .replace(/\.md$/, ".png");
   return QC.artUrl("reports/figures/" + fig);
 }
 function sampleCount(m) {
   const s = (m && m.support) || {};
   return Object.values(s).reduce((a,b)=>a+Number(b||0),0);
 }
-
-function evalTable() {
-  if (!evals.length) return QC.emptyBox("暂无评测记录，点击右上角“新建评测”运行真实推理");
-  const sorted = evals.slice().sort((a,b)=>(b.created_at||"").localeCompare(a.created_at||""));
-  return `<div class="tbl-wrap"><table class="tbl">
-    <thead><tr><th>来源</th><th>模型版本</th><th>样本</th><th>Acc</th><th>Precision</th><th>Recall</th><th>F1(NG)</th><th>混淆矩阵</th><th>报告/明细</th><th>时间</th></tr></thead>
-    <tbody>
-    ${sorted.map(e=>{
-      const m=e.metrics_json||{};
-      return `<tr>
-        <td><span class="badge ${e.source==='test_clean'?'blue':'outline'}">${QC.esc(e.source)}</span></td>
-        <td class="mono small">${QC.esc(e.model_version)}</td>
-        <td class="mono">${sampleCount(m)}</td>
-        <td class="mono">${QC.pct(m.accuracy,2)}</td>
-        <td class="mono">${QC.pct(m.precision_NG,2)}</td>
-        <td class="mono">${QC.pct(m.recall_NG,2)}</td>
-        <td class="mono"><b>${QC.pct(m.f1_NG,2)}</b></td>
-        <td>${cmUrl(e)?`<a href="${cmUrl(e)}" target="_blank"><img src="${cmUrl(e)}" style="width:74px;border:1px solid var(--line);border-radius:6px"></a>`:"—"}</td>
-        <td class="small">
-          ${e.report_path?`<a href="${QC.artUrl(e.report_path)}" target="_blank">报告.md</a><br>`:""}
-          ${e.predictions_csv?`<a href="${QC.artUrl(e.predictions_csv)}" target="_blank">预测CSV</a>`:""}
-        </td>
-        <td class="small muted">${QC.esc(e.created_at)}</td>
-      </tr>`;
-    }).join("")}
-    </tbody></table></div>`;
+function cmText(m) {
+  const cm = m && m.confusion_matrix;
+  if (!Array.isArray(cm) || cm.length !== 2) return "—";
+  return `TN ${cm[0][0]} / FP ${cm[0][1]}<br>FN ${cm[1][0]} / TP ${cm[1][1]}`;
 }
 
-function bcCard(r) {
+function d03Row(e, m) {
+  const cm = figUrl(e, "cm");
+  return `<tr>
+    <td><span class="badge ${e.source==='test_clean'?'blue':'outline'}">${QC.esc(e.source)}</span></td>
+    <td class="mono small">${QC.esc(e.model_version)}</td>
+    <td class="mono">${sampleCount(m)}</td>
+    <td class="mono">${QC.pct(m.accuracy,2)}</td>
+    <td class="mono">${QC.pct(m.precision_NG,2)}</td>
+    <td class="mono">${QC.pct(m.recall_NG,2)}</td>
+    <td class="mono"><b>${QC.pct(m.f1_NG,2)}</b></td>
+    <td>${cm?`<a href="${cm}" target="_blank"><img src="${cm}" style="width:74px;border:1px solid var(--line);border-radius:6px"></a>`:"—"}</td>
+    <td class="small">${links(e)}</td>
+    <td class="small muted">${QC.esc(e.created_at)}</td>
+  </tr>`;
+}
+
+function d02Row(e, m) {
+  const cm = figUrl(e, "cm");
+  return `<tr>
+    <td><span class="badge ${e.source==='golden'?'amber':'blue'}">${QC.esc(e.source)}</span></td>
+    <td class="mono small">${QC.esc(e.model_version)}</td>
+    <td class="mono">${sampleCount(m)}</td>
+    <td class="mono"><b>${QC.num(m.image_auroc,4)}</b></td>
+    <td class="mono">${QC.num(m.pixel_auroc,4)}</td>
+    <td class="mono">${QC.num(m.aupro,4)}</td>
+    <td class="mono">${QC.pct(m.image_recall,1)}</td>
+    <td class="mono">${QC.pct(m.image_f1,1)}</td>
+    <td class="small mono">${cmText(m)}</td>
+    <td>${cm?`<a href="${cm}" target="_blank"><img src="${cm}" style="width:74px;border:1px solid var(--line);border-radius:6px"></a>`:"—"}</td>
+    <td class="small">${links(e)}</td>
+    <td class="small muted">${QC.esc(e.created_at)}</td>
+  </tr>`;
+}
+
+function links(e) {
+  return `${e.report_path?`<a href="${QC.artUrl(e.report_path)}" target="_blank">报告.md</a><br>`:""}
+          ${e.predictions_csv?`<a href="${QC.artUrl(e.predictions_csv)}" target="_blank">预测CSV</a>`:""}`;
+}
+
+function evalTable() {
+  const list = evals.filter(e => (e.dataset_id || "D03") === ds)
+                    .sort((a,b)=>(b.created_at||"").localeCompare(a.created_at||""));
+  if (!list.length) return QC.emptyBox(`暂无 ${ds} 评测记录，点击右上角“新建评测”运行真实推理`);
+
+  if (ds === "D02") {
+    return `<div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>来源</th><th>模型版本</th><th>样本</th>
+        <th>Image AUROC</th><th>Pixel AUROC</th><th>AUPRO</th><th>异常Recall</th><th>F1</th>
+        <th>混淆(TN/FP/FN/TP)</th><th>混淆图</th><th>报告/明细</th><th>时间</th></tr></thead>
+      <tbody>${list.map(e=>d02Row(e, e.metrics_json||{})).join("")}</tbody>
+    </table></div>`;
+  }
+  return `<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>来源</th><th>模型版本</th><th>样本</th><th>Acc</th><th>Precision</th><th>Recall</th><th>F1(NG)</th><th>混淆矩阵</th><th>报告/明细</th><th>时间</th></tr></thead>
+    <tbody>${list.map(e=>d03Row(e, e.metrics_json||{})).join("")}</tbody>
+  </table></div>`;
+}
+
+function d03Badge(r) {
   const rec = r.record_json || {};
   const gt = rec.ground_truth || {}, act = rec.actual_output || {}, exp = rec.expected_output || {};
   const img = rec.input_sample ? QC.artUrl(rec.input_sample) : "";
@@ -69,32 +119,71 @@ function bcCard(r) {
       <div class="kv mt8">
         <div class="k">原始输入</div><div class="v mono small">${QC.esc(rec.input_original_path||"")}</div>
         <div class="k">Ground Truth</div><div class="v">${QC.esc(gt.class||"")}（label_idx=${gt.label_idx}）</div>
-        <div class="k">实际输出</div><div class="v">${QC.esc(act.label||"")} · NG概率 ${act.ng_prob!==undefined?QC.pct(act.ng_prob,2):"—"} · 置信度 ${act.confidence!==undefined?QC.pct(act.confidence,2):"—"}</div>
+        <div class="k">实际输出</div><div class="v">${QC.esc(act.label||"")} · NG概率 ${act.ng_prob!==undefined?QC.pct(act.ng_prob,2):"—"}</div>
         <div class="k">预期输出</div><div class="v">${QC.esc(exp.label||"")}</div>
         <div class="k">根因假设</div><div class="v">${QC.esc(rec.root_cause||"")}</div>
         <div class="k">优化方向</div><div class="v">${QC.esc(rec.improvement_direction||"")}</div>
         <div class="k">模型版本</div><div class="v mono">${QC.esc(r.model_version)}</div>
-        <div class="k">时间</div><div class="v small">${QC.esc(r.created_at)}</div>
-      </div>
-      <div class="chain mt12">
-        <span class="node">错误结果 ${QC.esc(act.label||"")}</span><span class="sep">→</span>
-        <span class="node">原始输入</span><span class="sep">→</span>
-        <span class="node">D03 v1.0</span><span class="sep">→</span>
-        <span class="node">${QC.esc(r.model_version)}</span><span class="sep">→</span>
-        <span class="node">阈值/预处理</span><span class="sep">→</span>
-        <span class="node">推理输出</span><span class="sep">→</span>
-        <span class="node">评测记录</span>
       </div>
     </div>
   </div>`;
 }
 
+function d02Badge(r) {
+  const rec = r.record_json || {};
+  const gt = rec.ground_truth || {}, act = rec.actual_output || {};
+  const inputRel = rec.input_sample || "";
+  const dir = inputRel.includes("/") ? inputRel.replace(/\/[^/]+$/, "") : "";
+  const inputUrl = inputRel ? QC.artUrl(inputRel) : "";
+  const heatUrl = dir && /\/input/i.test(inputRel) ? QC.artUrl(dir + "/heatmap.png") : "";
+  const maskUrl = dir && /\/input/i.test(inputRel) ? QC.artUrl(dir + "/ground_truth_mask.png") : "";
+  const areaPct = gt.anomaly_area_ratio != null ? (gt.anomaly_area_ratio*100).toFixed(3)+"%" : "—";
+  const shot = (u, title) => u
+    ? `<a href="${u}" target="_blank"><figure style="margin:0"><img src="${u}" style="width:100%;border:1px solid var(--line);border-radius:6px"><figcaption class="small muted" style="text-align:center">${title}</figcaption></figure></a>`
+    : `<div class="small muted">${title}缺失</div>`;
+  return `<div class="evidence" style="grid-template-columns:360px 1fr">
+    <div class="grid cols-3" style="gap:8px">
+      ${shot(inputUrl,"原图")}${shot(maskUrl,"GT Mask")}${shot(heatUrl,"热力图")}
+      <div class="small mono" style="grid-column:1/-1">${QC.esc(rec.case_id||r.case_id)} · ${QC.esc(gt.defect_type||"good")}</div>
+    </div>
+    <div>
+      <div class="flex" style="justify-content:space-between">
+        <b>${QC.esc(r.badcase_id)} · ${QC.esc(r.problem_type||rec.problem_type)}</b>
+        <span class="badge amber">根因待人工验证</span>
+      </div>
+      <div class="kv mt8">
+        <div class="k">原始路径</div><div class="v mono small">${QC.esc(rec.input_original_path||"")}</div>
+        <div class="k">Ground Truth</div><div class="v">${QC.esc(gt.label||"")} · ${QC.esc(gt.defect_type||"")} · Mask面积 ${areaPct}</div>
+        <div class="k">实际输出</div><div class="v">${QC.esc(act.label||"")} · 分数 ${QC.num(act.anomaly_score,4)} / 阈值 ${QC.num(act.threshold_image,4)} · IoU ${QC.num(act.iou,3)}</div>
+        <div class="k">根因假设</div><div class="v">${QC.esc(rec.root_cause_hypothesis||"")}</div>
+        <div class="k">优化方向</div><div class="v">${QC.esc(rec.improvement_direction||"")}</div>
+        <div class="k">模型版本</div><div class="v mono">${QC.esc(r.model_version)}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function matchFilter(r) {
+  if (bcFilter === "all") return true;
+  const p = r.problem_type || (r.record_json && r.record_json.problem_type) || "";
+  if (bcFilter === "FN") return p.includes("漏检") || p.includes("FN");
+  if (bcFilter === "FP") return p.includes("误报") || p.includes("FP");
+  if (bcFilter === "LOC") return p.includes("定位") || p.includes("LOC");
+  return true;
+}
+
 function badcaseList() {
-  let list = badcases;
-  if (bcFilter==="FN") list = list.filter(r=>(r.problem_type||"").includes("漏检"));
-  if (bcFilter==="FP") list = list.filter(r=>(r.problem_type||"").includes("误报"));
+  const list = badcases.filter(matchFilter);
   if (!list.length) return QC.emptyBox("当前筛选下没有 Badcase");
-  return list.map(bcCard).join("");
+  return list.map(ds === "D02" ? d02Badge : d03Badge).join("");
+}
+
+function filterButtons() {
+  const btns = [["all","全部"]];
+  if (ds === "D02") btns.push(["FN","漏检 FN"],["FP","误报 FP"],["LOC","定位偏差"]);
+  else btns.push(["FN","漏检 FN"],["FP","误报 FP"]);
+  return btns.map(([f,t])=>
+    `<button class="btn sm ${bcFilter===f?'':'gray'}" data-f="${f}">${t}</button>`).join("");
 }
 
 function render() {
@@ -104,12 +193,14 @@ function render() {
 
     <div class="card">
       <div class="toolbar mb0">
-        <label>评测来源
-          <select id="src">
-            <option value="test_clean">test_clean 去泄漏集（651，推荐泛化口径）</option>
-            <option value="test">test 官方全量（715，含64张跨集重复）</option>
-            <option value="golden">Golden Set（100，人工审核进行中）</option>
+        <label>数据集
+          <select id="ds">
+            <option value="D03"${ds==="D03"?" selected":""}>D03 铸件分类</option>
+            <option value="D02"${ds==="D02"?" selected":""}>D02 MVTec 异常检测</option>
           </select>
+        </label>
+        <label>评测来源
+          <select id="src">${(SOURCES[ds]||[]).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select>
         </label>
         <button class="btn" id="btn-run">新建评测（真实推理）</button>
         <span id="task-status" class="small"></span>
@@ -119,34 +210,42 @@ function render() {
     </div>
 
     <div class="card">
-      <h3>评测记录 <span class="hint">NG 为正类；报告与逐条预测 CSV 可复算</span></h3>
+      <h3>评测记录 <span class="hint">${ds==="D02"
+        ? "AUROC/AUPRO 与阈值无关；F1/Recall 使用仅由正常 val 确定的阈值"
+        : "NG 为正类；报告与逐条预测 CSV 可复算"}</span></h3>
       <div id="eval-table">${evalTable()}</div>
     </div>
 
     <div class="card">
-      <h3>Badcase 列表 · 误报 / 漏检
-        <span class="more">
-          <button class="btn sm ${bcFilter==='all'?'':'gray'}" data-f="all">全部 ${badcases.length}</button>
-          <button class="btn sm ${bcFilter==='FN'?'':'gray'}" data-f="FN">漏检 FN</button>
-          <button class="btn sm ${bcFilter==='FP'?'':'gray'}" data-f="FP">误报 FP</button>
-        </span>
+      <h3>Badcase 列表
+        <span class="more" id="bc-filters">${filterButtons()}</span>
       </h3>
       <div id="bc-list">${badcaseList()}</div>
     </div>
 
-    <div class="notice">Golden 人工审核尚未签字：以上是模型对官方目录标签的真实预测；Badcase 根因均为<b>待人工验证的假设</b>，不是最终结论。</div>
-    <div class="footer-decl">严禁将 Mock 数据冒充真实结果（工单02一票否决项）；D01/D02/D04 评测接入后将在本页追加对应指标族与检测框/热力图/频谱证据。</div>
+    <div class="notice">Golden 人工审核尚未签字：以上是模型对官方标签的真实预测；Badcase 根因均为<b>待人工验证的假设</b>，不是最终结论。
+      ${ds==="D02" ? "D02 当前阈值在小样本正常 val 上偏高，screw 微小纹理缺陷漏检较多，已在报告中如实记录，未用 test 标签反调阈值。" : ""}
+    </div>
+    <div class="footer-decl">严禁将 Mock 数据冒充真实结果（工单02一票否决项）；D01/D04 评测接入后将在本页追加对应指标族。</div>
   `;
 
+  document.getElementById("ds").onchange = async (e) => {
+    ds = e.target.value; bcFilter = "all";
+    badcases = await QC.api.get(`/api/badcases?dataset_id=${ds}`).catch(()=>[]);
+    render();
+  };
   document.getElementById("btn-run").onclick = runEval;
   document.getElementById("btn-export").onclick = () => {
-    const blob = new Blob([JSON.stringify(evals,null,2)], {type:"application/json"});
+    const blob = new Blob([JSON.stringify(evals.filter(x=>(x.dataset_id||"D03")===ds),null,2)],
+      {type:"application/json"});
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
-    a.download="D03_evaluations.json"; a.click();
+    a.download=`${ds}_evaluations.json`; a.click();
   };
-  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{bcFilter=b.dataset.f;
+  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{
+    bcFilter=b.dataset.f;
     document.getElementById("bc-list").innerHTML=badcaseList();
-    document.querySelectorAll("[data-f]").forEach(x=>x.className=`btn sm ${x.dataset.f===bcFilter?'':'gray'}`);
+    document.querySelectorAll("[data-f]").forEach(x=>
+      x.className=`btn sm ${x.dataset.f===bcFilter?'':'gray'}`);
   });
 }
 
@@ -156,11 +255,11 @@ async function runEval() {
   const btn = document.getElementById("btn-run");
   btn.disabled = true;
   try {
-    const t = await QC.api.post("/api/tasks", {dataset_id:"D03", source});
+    const t = await QC.api.post("/api/tasks", {dataset_id: ds, source});
     status.innerHTML = `<span class="badge blue">任务 ${t.task_id} 已创建，推理中…</span>`;
-    const done = await QC.pollTask(t.task_id, (cur)=>{
+    await QC.pollTask(t.task_id, (cur)=>{
       status.innerHTML = `<span class="badge ${cur.status==='running'?'blue':'amber'}">${cur.status}…</span>`;
-    });
+    }, 1500, 600000);
     status.innerHTML = `<span class="badge green">评测完成</span>`;
     await loadAll();
   } catch (e) {
@@ -171,7 +270,7 @@ async function runEval() {
 async function loadAll() {
   [evals, badcases] = await Promise.all([
     QC.api.get("/api/evaluations").catch(()=>[]),
-    QC.api.get("/api/badcases").catch(()=>[]),
+    QC.api.get(`/api/badcases?dataset_id=${ds}`).catch(()=>[]),
   ]);
   render();
 }

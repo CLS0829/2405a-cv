@@ -24,7 +24,7 @@
     if (!rel) return "";
     let p = String(rel).replaceAll("\\", "/").replace(/^\.?\//, "");
     if (/^https?:\/\//.test(p)) return p;
-    const roots = ["reports", "badcases", "datasets", "experiments"];
+    const roots = ["reports", "badcases", "datasets", "experiments", "golden_test_set"];
     const seg = p.split("/")[0];
     if (roots.includes(seg)) return `/art/${seg}/` + p.slice(seg.length + 1);
     return p;

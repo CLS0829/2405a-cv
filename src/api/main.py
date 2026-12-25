@@ -18,8 +18,9 @@ import threading
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -32,7 +33,9 @@ from ..common.config import load_config, resolve_project_path
 from ..common.logging_utils import get_logger
 from ..common.paths import (BADCASES_DIR, DATASETS_DIR, DATA_VERSIONS_DIR,
                             EXPERIMENTS_DIR, FRONTEND_DIR, GOLDEN_DIR,
-                            REPORTS_DIR, PROJECT_ROOT, dataset_dir)
+                            REPORTS_DIR, PROJECT_ROOT, dataset_dir, ensure_dir)
+from ..vision.d02_dataset import overlay_heatmap, resolve_path as d02_resolve_path
+from ..vision.patchcore_d02 import D02Predictor, ModelNotFoundError as D02ModelNotFound
 from ..vision.predict_d03 import D03Predictor, ModelNotFoundError
 from .schemas import BatchTaskRequest, PathPredictRequest
 
@@ -44,9 +47,14 @@ app.add_middleware(
     allow_headers=["*"], allow_credentials=False,
 )
 
-# 模型实例缓存，避免每次请求重新加载权重
-_predictors: dict[str, D03Predictor] = {}
+# 模型实例缓存，避免每次请求重新加载权重（D03/D02 分别惰性加载）
+_predictors: dict[str, Any] = {}
 _predictor_lock = threading.Lock()
+
+# Golden 数据集编号 -> 目录名（与 versions/*.json 的 golden_set 互为兜底）
+GOLDEN_SUBDIRS = {"D03": "D03_Casting", "D02": "D02_MVTecAD"}
+_D02_CFG = load_config("d02_mvtec.yaml")
+D02_CATEGORIES = list(_D02_CFG["dataset"]["categories"])
 
 
 # --------------------------------------------------------------------------- #
@@ -105,42 +113,42 @@ def _sync_models() -> None:
             })
 
 
-_RUN_RE = re.compile(r"^D03_(test_clean|test|golden)_(.+?)_(\d{8}_\d{6})$")
+_RUN_RE = re.compile(r"^(D0[1-9])_(test_clean|test|golden)_(.+?)_(\d{8}_\d{6})$")
 METRICS_DIR = REPORTS_DIR / "metrics"
 PRED_DIR = EXPERIMENTS_DIR / "predictions"
-BADCASE_LIB = BADCASES_DIR / "D03" / "badcase_records.jsonl"
 
 
 def _parse_run_stem(stem: str):
-    """从 D03_{source}_{model_version}_{YYYYMMDD_HHMMSS} 文件名解析三段。"""
+    """从 {D0x}_{source}_{model_version}_{YYYYMMDD_HHMMSS} 文件名解析四段。"""
     m = _RUN_RE.match(stem)
     if not m:
         return None
-    return m.group(1), m.group(2), m.group(3)
+    return m.group(1), m.group(2), m.group(3), m.group(4)
 
 
 def _sync_evaluations() -> None:
-    """把 CLI/批量评测落盘的 metrics JSON 幂等同步到 evaluations 表。"""
+    """把 CLI/批量评测落盘的 metrics JSON 幂等同步到 evaluations 表（D02/D03 通用）。"""
     if not METRICS_DIR.exists():
         return
-    for mf in sorted(METRICS_DIR.glob("D03_*.json")):
+    for mf in sorted(METRICS_DIR.glob("D0*_*.json")):
         parsed = _parse_run_stem(mf.stem)
         if not parsed:
             continue
-        source, model_version, run_id = parsed
+        dataset_id, source, model_version, run_id = parsed
         try:
             metrics = json.loads(mf.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             continue
-        report_rel = f"reports/D03_evaluation_{source}_{model_version}_{run_id}.md"
-        pred_rel = f"experiments/predictions/D03_{source}_{model_version}_{run_id}.csv"
+        report_rel = f"reports/{dataset_id}_evaluation_{source}_{model_version}_{run_id}.md"
+        pred_rel = (f"experiments/predictions/"
+                    f"{dataset_id}_{source}_{model_version}_{run_id}.csv")
         if not (PROJECT_ROOT / report_rel).exists():
             report_rel = ""
         if not (PROJECT_ROOT / pred_rel).exists():
             pred_rel = ""
         created = datetime.fromtimestamp(mf.stat().st_mtime).isoformat(timespec="seconds")
         db.upsert("evaluations", "eval_id", run_id, {
-            "dataset_id": "D03", "model_version": model_version, "source": source,
+            "dataset_id": dataset_id, "model_version": model_version, "source": source,
             "metrics_json": metrics, "predictions_csv": pred_rel,
             "report_path": report_rel, "created_at": created,
         })
@@ -172,23 +180,53 @@ def _upsert_badcase(rec: dict) -> None:
 
 
 def _sync_badcases() -> None:
-    if not BADCASE_LIB.exists():
-        return
-    for line in BADCASE_LIB.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        try:
-            _upsert_badcase(json.loads(line))
-        except json.JSONDecodeError:
-            continue
+    """扫描 badcases/D0x/badcase_records.jsonl，按数据集幂等入库。"""
+    for lib in sorted(BADCASES_DIR.glob("D0*/badcase_records.jsonl")):
+        fallback_did = lib.parent.name  # D02 / D03
+        for line in lib.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+                rec.setdefault("dataset_id", fallback_did)
+                _upsert_badcase(rec)
+            except json.JSONDecodeError:
+                continue
 
 
 def _get_predictor(model_version: Optional[str]) -> D03Predictor:
-    key = model_version or "__latest__"
+    key = "d03:" + (model_version or "__latest__")
     with _predictor_lock:
         if key not in _predictors:
             _predictors[key] = D03Predictor(model_version=model_version)
         return _predictors[key]
+
+
+def _get_d02_predictor(model_version: Optional[str]) -> D02Predictor:
+    key = "d02:" + (model_version or "__latest__")
+    with _predictor_lock:
+        if key not in _predictors:
+            _predictors[key] = D02Predictor(model_version=model_version)
+        return _predictors[key]
+
+
+def _save_d02_heatmap(image: Image.Image, anomaly_map: np.ndarray) -> tuple[str, str]:
+    """把热力叠加图存到 badcases/D02/api_runs（已挂 /art 只读静态目录）。
+
+    返回 (项目相对路径, 可访问 URL)。
+    """
+    out_dir = ensure_dir(BADCASES_DIR / "D02" / "api_runs")
+    name = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.png"
+    overlay_heatmap(image.convert("RGB"), anomaly_map).save(out_dir / name)
+    rel = f"badcases/D02/api_runs/{name}"
+    return rel, f"/art/{rel}"
+
+
+def _validate_d02_category(category: Optional[str]) -> str:
+    cat = category or (D02_CATEGORIES[0] if D02_CATEGORIES else "bottle")
+    if cat not in D02_CATEGORIES:
+        raise HTTPException(422, f"D02 类别非法：{cat}，可选 {D02_CATEGORIES}")
+    return cat
 
 
 # --------------------------------------------------------------------------- #
@@ -223,9 +261,10 @@ def golden_summary(dataset_id: str):
     if not vf.exists():
         raise HTTPException(404, f"{dataset_id} Golden Set 尚未构建")
     meta = json.loads(vf.read_text(encoding="utf-8"))
-    cases_file = GOLDEN_DIR / f"{dataset_id}_Casting" / "cases.jsonl"
+    subdir = meta.get("golden_set") or GOLDEN_SUBDIRS.get(dataset_id)
+    cases_file = GOLDEN_DIR / subdir / "cases.jsonl" if subdir else None
     cases = []
-    if cases_file.exists():
+    if cases_file and cases_file.exists():
         cases = [json.loads(x) for x in cases_file.read_text(encoding="utf-8").splitlines() if x.strip()]
     return {"meta": meta, "cases": cases[:200], "total": len(cases)}
 
@@ -284,7 +323,10 @@ def list_prediction_files():
         }
         parsed = _parse_run_stem(f.stem)
         if parsed:
-            item["source"], item["model_version"], item["run_id"] = parsed
+            did, source, model_version, run_id = parsed
+            item["dataset_id"] = did
+            item["source"], item["model_version"], item["run_id"] = (
+                source, model_version, run_id)
         out.append(item)
     return out
 
@@ -335,18 +377,28 @@ def _record_prediction(dataset_id: str, case_id: Optional[str], input_path: str,
 
 @app.post("/api/predict")
 async def predict_upload(dataset_id: str = "D03",
+                         category: Optional[str] = None,
                          file: UploadFile = File(...),
                          case_id: Optional[str] = None):
-    if dataset_id != "D03":
-        raise HTTPException(501, f"{dataset_id} 基线尚未接入本接口（当前样板仅 D03）")
+    if dataset_id not in ("D03", "D02"):
+        raise HTTPException(501, f"{dataset_id} 基线尚未接入本接口（当前支持 D03/D02）")
     try:
         img = Image.open(file.file)
-        predictor = _get_predictor(None)
-        output = predictor.predict_pil(img)
+        if dataset_id == "D03":
+            output = _get_predictor(None).predict_pil(img)
+        else:
+            cat = _validate_d02_category(category)
+            output, anomaly_map = _get_d02_predictor(None).predict_pil_with_map(img, cat)
+            heat_rel, heat_url = _save_d02_heatmap(img, anomaly_map)
+            output["heatmap_path"] = heat_rel
+            output["heatmap_url"] = heat_url
         output["input_path"] = file.filename
-        _record_prediction("D03", case_id, file.filename, output)
+        gt = _lookup_ground_truth(dataset_id, case_id, file.filename)
+        _record_prediction(dataset_id, case_id, file.filename, output, ground_truth=gt)
         return output
-    except ModelNotFoundError as e:
+    except HTTPException:
+        raise
+    except (ModelNotFoundError, D02ModelNotFound) as e:
         logger.warning("模型不存在: %s", e)
         raise HTTPException(404, str(e))
     except Exception as e:  # 推理异常不使服务崩溃，记录并返回 500（TC26）
@@ -356,15 +408,29 @@ async def predict_upload(dataset_id: str = "D03",
 
 @app.post("/api/predict/path")
 def predict_by_path(req: PathPredictRequest):
-    if req.dataset_id != "D03":
-        raise HTTPException(501, f"{req.dataset_id} 基线尚未接入本接口")
+    if req.dataset_id not in ("D03", "D02"):
+        raise HTTPException(501, f"{req.dataset_id} 基线尚未接入本接口（当前支持 D03/D02）")
     try:
-        predictor = _get_predictor(None)
-        output = predictor.predict_path(req.input_path)
-        gt = _lookup_ground_truth(req.case_id, req.input_path)
-        _record_prediction("D03", req.case_id, req.input_path, output, ground_truth=gt)
+        if req.dataset_id == "D03":
+            output = _get_predictor(None).predict_path(req.input_path)
+        else:
+            cat = _validate_d02_category(req.category)
+            image_path = d02_resolve_path(req.input_path)
+            if not image_path.exists():
+                raise FileNotFoundError(f"输入图片不存在: {image_path}")
+            with Image.open(image_path) as im:
+                rgb = im.convert("RGB")
+                output, anomaly_map = _get_d02_predictor(None).predict_pil_with_map(rgb, cat)
+                heat_rel, heat_url = _save_d02_heatmap(rgb, anomaly_map)
+            output["heatmap_path"] = heat_rel
+            output["heatmap_url"] = heat_url
+            output["input_path"] = req.input_path
+        gt = _lookup_ground_truth(req.dataset_id, req.case_id, req.input_path)
+        _record_prediction(req.dataset_id, req.case_id, req.input_path, output, ground_truth=gt)
         return output
-    except ModelNotFoundError as e:
+    except HTTPException:
+        raise
+    except (ModelNotFoundError, D02ModelNotFound) as e:
         raise HTTPException(404, str(e))
     except FileNotFoundError as e:
         raise HTTPException(400, str(e))
@@ -373,9 +439,17 @@ def predict_by_path(req: PathPredictRequest):
         raise HTTPException(500, f"推理失败: {repr(e)[:200]}")
 
 
-def _lookup_ground_truth(case_id: Optional[str], input_path: str):
+def _lookup_ground_truth(dataset_id: str, case_id: Optional[str], input_path: str):
+    """按 case_id 或输入路径在对应数据集 Golden 中查真值（查不到返回 None）。"""
     try:
-        cases_file = GOLDEN_DIR / "D03_Casting" / "cases.jsonl"
+        subdir = GOLDEN_SUBDIRS.get(dataset_id)
+        version_file = GOLDEN_DIR / "versions" / f"{dataset_id}_v1.0.json"
+        if version_file.exists():
+            meta = json.loads(version_file.read_text(encoding="utf-8"))
+            subdir = meta.get("golden_set") or subdir
+        if not subdir:
+            return None
+        cases_file = GOLDEN_DIR / subdir / "cases.jsonl"
         if cases_file.exists():
             for line in cases_file.read_text(encoding="utf-8").splitlines():
                 c = json.loads(line)
@@ -409,12 +483,18 @@ def create_task(req: BatchTaskRequest):
 def _run_batch(task_id: str, dataset_id: str, model_version: Optional[str], source: str):
     db.update_task(task_id, "running")
     try:
-        if dataset_id != "D03":
+        if dataset_id == "D03":
+            from src.evaluation.evaluate_d03 import evaluate
+            result = evaluate(source=source, model_version=model_version)
+        elif dataset_id == "D02":
+            if source not in ("test", "golden"):
+                raise ValueError("D02 仅支持 test/golden 评测来源")
+            from src.evaluation.evaluate_d02 import evaluate as evaluate_d02
+            result = evaluate_d02(source=source, model_version=model_version)
+        else:
             raise NotImplementedError(f"{dataset_id} 批量评测将在对应基线接入后开放")
-        from src.evaluation.evaluate_d03 import evaluate
-        result = evaluate(source=source, model_version=model_version)
         db.upsert("evaluations", "eval_id", result["run_id"], {
-            "dataset_id": "D03", "model_version": result["model_version"],
+            "dataset_id": dataset_id, "model_version": result["model_version"],
             "source": source, "metrics_json": result["metrics"],
             "predictions_csv": result["predictions_csv"],
             "report_path": result["report_path"], "created_at": db.now(),
@@ -422,7 +502,7 @@ def _run_batch(task_id: str, dataset_id: str, model_version: Optional[str], sour
         # Badcase 幂等入库（CLI 与 API 共用同一份 jsonl 总库）
         _sync_badcases()
         db.update_task(task_id, "success", result=result)
-    except ModelNotFoundError as e:
+    except (ModelNotFoundError, D02ModelNotFound) as e:
         logger.warning("任务 %s 模型缺失: %s", task_id, e)
         db.update_task(task_id, "failed", error=f"MODEL_NOT_FOUND: {e}")
     except Exception as e:
@@ -447,6 +527,7 @@ _ARTIFACT_MOUNTS = {
     "/art/badcases": BADCASES_DIR,
     "/art/datasets": DATASETS_DIR,
     "/art/experiments": EXPERIMENTS_DIR,
+    "/art/golden_test_set": GOLDEN_DIR,
 }
 for _url, _dir in _ARTIFACT_MOUNTS.items():
     if _dir.exists():

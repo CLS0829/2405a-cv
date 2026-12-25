@@ -19,6 +19,8 @@ class PathPredictRequest(BaseModel):
     dataset_id: str = Field("D03")
     input_path: str = Field(..., min_length=1)
     case_id: Optional[str] = None
+    # D02 MVTec 按类别建模（bottle/screw），路径推理时必须指定类别
+    category: Optional[str] = None
 
 
 class TaskResponse(BaseModel):
