@@ -1,0 +1,6 @@
+{
+  "0": "normal",
+  "1": "anomaly",
+  "normal": 0,
+  "anomaly": 1
+}
