@@ -23,8 +23,14 @@ from .patchcore_d02 import PatchCore, register_model
 logger = get_logger("d02_train")
 
 
-def train(config_name: str = "d02_mvtec.yaml") -> dict:
+def train(config_name: str = "d02_mvtec.yaml",
+          model_version: str | None = None,
+          image_size: int | None = None,
+          do_register: bool = True) -> dict:
     cfg = load_config(config_name)
+    if image_size is not None:
+        # 工单03-1 分辨率对照实验：允许在不改基线 yaml 的情况下临时覆盖输入尺寸。
+        cfg["dataset"]["image_size"] = int(image_size)
     set_seed(int(cfg.get("split", {}).get("seed", 42)))
 
     splits = resolve_project_path(cfg["dataset"]["splits_dir"])
@@ -60,7 +66,7 @@ def train(config_name: str = "d02_mvtec.yaml") -> dict:
                     cat, s["image_threshold"], s["pixel_threshold"],
                     s["val_count"], s["image_score_max"])
 
-    version = mcfg["version"]
+    version = model_version or mcfg["version"]
     model_root = resolve_project_path(mcfg["weights_dir"])
     version_dir = ensure_dir(model_root / version)
     extra_meta = {
@@ -68,10 +74,16 @@ def train(config_name: str = "d02_mvtec.yaml") -> dict:
         "fit_stats": fit_stats,
         "train_csv": cfg["dataset"]["splits_dir"] + "/train.csv",
         "val_csv": cfg["dataset"]["splits_dir"] + "/val.csv",
+        "image_size": int(cfg["dataset"]["image_size"]),
+        "experimental": bool(model_version),
     }
     core.save(version_dir, extra_meta=extra_meta)
     meta = json.loads((version_dir / "meta.json").read_text(encoding="utf-8"))
-    register_model(model_root, version, version_dir, meta)
+    if do_register:
+        # 实验版本默认仍可注册；批量对照时可用 --no-register 避免改动 latest 默认模型。
+        register_model(model_root, version, version_dir, meta)
+    else:
+        logger.info("do_register=False：仅写版本目录，不更新 latest/registry 默认指向。")
 
     logger.info("D02 模型已注册: %s", version_dir)
     return {
@@ -86,8 +98,19 @@ def train(config_name: str = "d02_mvtec.yaml") -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="d02_mvtec.yaml")
+    ap.add_argument("--version", default=None,
+                    help="覆盖模型版本目录名（实验版本，避免覆盖基线权重）")
+    ap.add_argument("--image-size", type=int, default=None,
+                    help="覆盖输入分辨率（工单03-1 微小缺陷分辨率对照）")
+    ap.add_argument("--no-register", action="store_true",
+                    help="只写版本目录，不更新 latest.json/registry")
     args = ap.parse_args()
-    result = train(args.config)
+    result = train(
+        args.config,
+        model_version=args.version,
+        image_size=args.image_size,
+        do_register=not args.no_register,
+    )
     print(json.dumps({
         "model_version": result["model_version"],
         "fit_stats": result["fit_stats"],

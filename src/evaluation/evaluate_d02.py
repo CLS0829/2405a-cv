@@ -409,6 +409,9 @@ def evaluate(source: str = "test", model_version: Optional[str] = None) -> dict:
     logger.info("D02 评测来源=%s，样本=%d", source, len(samples))
     predictor = D02Predictor(model_version=model_version)
     model_version = predictor.model_version
+    # 分辨率以被评测模型 meta 为准：高分辨率实验版本的热力图网格/上采样尺寸与
+    # GT Mask 缩放必须一致，不能固定使用基线 yaml 的 224。
+    image_size = int(getattr(predictor.core, "image_size", image_size))
     pixel_thr = predictor.core.thresholds.get("pixel", {})
 
     maps: Dict[str, np.ndarray] = {}
