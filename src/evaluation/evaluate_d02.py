@@ -147,8 +147,8 @@ def plot_case_grid(cases: List[dict], out_png: Path, image_size: int) -> None:
 
 
 def _root_cause(problem_type: str, r: pd.Series, iou: float) -> dict:
-    score = float(r["anomaly_score"])
-    thr = float(r["threshold"])
+    score = float(r.anomaly_score)
+    thr = float(r.threshold)
     if problem_type == "FN":
         hyp = (f"异常分数 {score:.3f} 低于该类阈值 {thr:.3f}。可能原因（待人工确认）："
                "缺陷面积小/对比度低，patch 局部特征不敏感；阈值由小样本正常 val 的高分位"
@@ -419,6 +419,10 @@ def evaluate(source: str = "test", model_version: Optional[str] = None) -> dict:
         with Image.open(resolve_path(r.input_path)) as im:
             result, am = predictor.predict_pil_with_map(im.convert("RGB"), r.category)
         mask = load_mask(r.mask_path, image_size, int(cfg["dataset"]["mask_threshold"]))
+        mask_path_str = r.mask_path if isinstance(r.mask_path, str) else ""
+        raw_area = getattr(r, "anomaly_area_ratio", None)
+        area_ratio = (float(raw_area) if raw_area is not None and pd.notna(raw_area)
+                      else float(mask.mean()))
         pthr = float(pixel_thr.get(r.category, np.quantile(am, pixel_q)))
         pmask = (am >= pthr).astype(np.uint8)
         iou = binary_iou(pmask, mask)
@@ -442,6 +446,8 @@ def evaluate(source: str = "test", model_version: Optional[str] = None) -> dict:
             "iou": iou,
             "pred_area_ratio": float(pmask.mean()),
             "gt_area_ratio": float(mask.mean()),
+            "mask_path": mask_path_str,
+            "anomaly_area_ratio": area_ratio,
             "latency_ms": result["latency_ms"],
             "model_version": model_version,
             "correct": result["label_idx"] == int(r.gt_idx),
