@@ -65,11 +65,17 @@ def load_samples(source: str, cfg: dict) -> pd.DataFrame:
             "scenario": c.get("scenario", ""),
         } for c in rows])
 
-    test_csv = resolve_project_path(cfg["dataset"]["splits_dir"]) / "test.csv"
+    splits_dir = resolve_project_path(cfg["dataset"]["splits_dir"])
+    clean = source == "test_clean"
+    test_csv = splits_dir / ("test_clean.csv" if clean else "test.csv")
+    if clean and not test_csv.exists():
+        logger.warning("test_clean.csv 不存在，回退官方 test.csv；请先运行 dedupe_leakage_d03.py")
+        test_csv = splits_dir / "test.csv"
     df = pd.read_csv(test_csv)
     df = df[(~df["corrupt"].fillna(False)) & df["label_idx"].isin([0, 1])]
     df = df.rename(columns={"path": "input_path", "label": "gt_label", "label_idx": "gt_idx"})
-    df["case_id"] = [f"D03_TEST_{i:04d}" for i in range(len(df))]
+    prefix = "D03_TESTCLEAN_" if clean else "D03_TEST_"
+    df["case_id"] = [f"{prefix}{i:04d}" for i in range(len(df))]
     df["scenario"] = np.where(df["gt_label"] == "OK", "normal", "defective")
     return df[["case_id", "input_path", "gt_label", "gt_idx", "scenario"]]
 
@@ -345,17 +351,29 @@ def evaluate(source: str = "test", model_version: str | None = None,
     report = write_report(pred_df, metrics, source, run_id, model_version,
                           cfg, pred_csv_rel, fig_rel, golden_review)
     logger.info("评测报告: %s", report)
-    return report
+    return {
+        "run_id": run_id,
+        "model_version": model_version,
+        "source": source,
+        "metrics": metrics,
+        "predictions_csv": pred_csv_rel,
+        "report_path": str(report.relative_to(ROOT)).replace("\\", "/"),
+        "sample_count": int(len(pred_df)),
+        "badcase_count": int((~pred_df["correct"]).sum()),
+    }
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--source", choices=["test", "golden"], default="test")
+    ap.add_argument("--source", choices=["test", "test_clean", "golden"], default="test")
+    ap.add_argument("--clean", action="store_true",
+                    help="使用剔除训练重复样本的 test_clean 集（等价 --source test_clean）")
     ap.add_argument("--model-version", default=None)
     ap.add_argument("--from-predictions", default=None,
                     help="从已保存预测 CSV 复算指标，不重新推理")
     args = ap.parse_args()
-    evaluate(args.source, args.model_version, args.from_predictions)
+    source = "test_clean" if args.clean and args.source == "test" else args.source
+    evaluate(source, args.model_version, args.from_predictions)
     return 0
 
 

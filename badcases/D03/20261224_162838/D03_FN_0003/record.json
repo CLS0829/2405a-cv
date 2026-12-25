@@ -1,0 +1,27 @@
+{
+  "badcase_id": "D03_FN_0003",
+  "dataset_id": "D03",
+  "case_id": "D03_TESTCLEAN_0185",
+  "problem_type": "漏检(FN)：NG 被误判为 OK",
+  "input_sample": "badcases/D03/20261224_162838/D03_FN_0003/input.jpeg",
+  "input_original_path": "datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_2102.jpeg",
+  "ground_truth": {
+    "class": "NG",
+    "label_idx": 1
+  },
+  "actual_output": {
+    "label": "OK",
+    "label_idx": 0,
+    "ng_prob": 0.25138136744499207,
+    "confidence": 0.7486186623573303
+  },
+  "expected_output": {
+    "label": "NG"
+  },
+  "threshold_ng": 0.5,
+  "root_cause": "模型以较高置信度(0.251)犯错，优先排查：①标签是否错误；②训练/测试拍摄分布(光照/角度/批次)差异；③该类样本是否不足或增强过度。需人工核对原图与来源批次。",
+  "root_cause_status": "hypothesis_pending_human_verification",
+  "improvement_direction": "核对标签与数据划分，补充该失败类型样本与对应增强，记录为下一版 Golden 难例。",
+  "model_version": "resnet18-d03-v0.1.0",
+  "created_at": "2026-12-24T16:28:44"
+}
