@@ -1,0 +1,54 @@
+# D02 MVTec AD 视觉异常检测（无监督 PatchCore）基线配置
+# 所有路径相对项目根目录；由 src.common.config 统一解析。
+
+dataset:
+  id: D02
+  name: mvtec_anomaly_detection
+  version: v1.0
+  # 仅接入工单建议的 bottle / screw 两个类别（本机已有官方完整目录）。
+  # raw 下保留 MVTec 官方结构：<category>/{train,test,ground_truth}。
+  raw_dir: datasets/D02_MVTecAD/raw
+  source_subdir: mvtec_anomaly_detection
+  categories: [bottle, screw]
+  processed_dir: datasets/D02_MVTecAD/processed
+  splits_dir: datasets/D02_MVTecAD/splits
+  image_size: 224          # 直接 resize 到 224x224（图像双线性，Mask 最近邻）
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+  mask_threshold: 127      # MVTec 像素 Mask 为 0/255，>127 视为异常区域
+
+split:
+  seed: 42
+  # MVTec 官方只有 train(仅正常)/test；从 train 正常样本中固定切出 val，
+  # 仅用于确定异常阈值，不参与 PatchCore 记忆库拟合，避免阈值在训练自身距离上过于乐观。
+  val_ratio_from_train: 0.15
+
+golden:
+  dir: golden_test_set/D02_MVTecAD
+  target_size: 100         # 工单建议首版最低 100 张
+  seed: 20261225
+
+model:
+  name: patchcore
+  version: patchcore-d02-v0.1.0
+  backbone: wide_resnet50_2
+  pretrained: true         # 使用本机 torch 缓存的 ImageNet 权重，不联网下载
+  layers: [layer2, layer3]
+  # 每个类别记忆库 patch 向量上限（随机均匀子采样，固定种子）。
+  # 教学 Baseline 用随机子采样替代计算昂贵的 greedy coreset，已在报告中说明。
+  max_patches_per_category: 20000
+  neighbor_k: 1
+  weights_dir: models/D02_MVTec
+
+inference:
+  # 图像级异常分数 = 异常图中最高的 top_fraction 像素均值（对微小异常比 max 更稳）
+  score_top_fraction: 0.01
+  # 阈值不允许用 test 标签挑选；由未进入记忆库的正常 val 分数分位数确定。
+  image_threshold_quantile: 0.99
+  pixel_threshold_quantile: 0.999
+
+evaluation:
+  # 工单 3.1 要求：Image AUROC、Pixel AUROC、AUPRO（通用时）
+  metrics: [image_auroc, pixel_auroc, aupro, image_f1, image_recall]
+  reports_dir: reports
+  predictions_dir: experiments/predictions

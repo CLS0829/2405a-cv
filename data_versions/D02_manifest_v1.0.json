@@ -1,0 +1,71 @@
+{
+  "dataset_id": "D02",
+  "dataset_name": "mvtec_anomaly_detection",
+  "version": "v1.0",
+  "created_at": "2026-12-25T11:15:52",
+  "source": "MVTec AD (https://www.mvtec.com/research-teaching/datasets/mvtec-ad/downloads)",
+  "import_note": "从本机已有官方副本导入 bottle/screw；原始图片不入库 Git。",
+  "raw_dir": "datasets/D02_MVTecAD/raw",
+  "source_subdir": "mvtec_anomaly_detection",
+  "categories": [
+    "bottle",
+    "screw"
+  ],
+  "image_size": 224,
+  "mask_threshold": 127,
+  "split": {
+    "method": "official_train_test + stratified_val_from_train_normal",
+    "seed": 42,
+    "val_ratio_from_train": 0.15,
+    "test_used_for_fitting_or_threshold": false
+  },
+  "stats": {
+    "dataset_id": "D02",
+    "version": "v1.0",
+    "generated_at": "2026-12-25T11:15:52",
+    "categories": [
+      "bottle",
+      "screw"
+    ],
+    "total_images": 772,
+    "corrupt_images": 0,
+    "issue_count": 0,
+    "duplicate_rows": 0,
+    "duplicate_md5_groups": 0,
+    "split_counts": {
+      "train": 450,
+      "test": 243,
+      "val": 79
+    },
+    "defect_types": [
+      "broken_large",
+      "broken_small",
+      "contamination",
+      "manipulated_front",
+      "scratch_head",
+      "scratch_neck",
+      "thread_side",
+      "thread_top"
+    ],
+    "defect_with_mask": 182,
+    "defect_missing_mask": 0,
+    "anomaly_area_ratio": {
+      "min": 0.0009851455688476562,
+      "p25": 0.002631664276123047,
+      "median": 0.004375457763671875,
+      "p75": 0.02676172839506173,
+      "max": 0.27418641975308644
+    },
+    "top_sizes": {
+      "1024x1024": 480,
+      "900x900": 292
+    }
+  },
+  "files": {
+    "all_samples": "datasets/D02_MVTecAD/processed/all_samples.csv",
+    "train": "datasets/D02_MVTecAD/splits/train.csv",
+    "val": "datasets/D02_MVTecAD/splits/val.csv",
+    "test": "datasets/D02_MVTecAD/splits/test.csv",
+    "quality_report": "reports/data_quality_D02_v1.0.md"
+  }
+}
