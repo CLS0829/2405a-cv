@@ -1,0 +1,180 @@
+{
+  "source": "golden",
+  "B": 2000,
+  "seed": 20261225,
+  "baseline_csv": "experiments\\predictions\\D02_golden_patchcore-d02-v0.1.0_20261225_134303.csv",
+  "candidate_csv": "experiments\\predictions\\D02_golden_patchcore-d02-v0.2.0-res256_20261225_143613.csv",
+  "n": 100,
+  "note": "配对bootstrap仅重采样评测集；阈值固定自val，未含训练/阈值校准随机性。",
+  "overall": {
+    "image_auroc": {
+      "baseline": 0.9162666666666667,
+      "candidate": 0.8901333333333333,
+      "delta": -0.026133333333333342,
+      "delta_ci95": [
+        -0.07243139150997938,
+        0.00832740635372208
+      ],
+      "baseline_ci95": [
+        0.8512425595238095,
+        0.9646569646569646
+      ],
+      "candidate_ci95": [
+        0.8180816090062665,
+        0.9481691273278131
+      ],
+      "delta_ci_excludes_zero": false
+    },
+    "recall": {
+      "baseline": 0.4,
+      "candidate": 0.5066666666666667,
+      "delta": 0.10666666666666669,
+      "delta_ci95": [
+        0.030757575757575706,
+        0.18918918918918914
+      ],
+      "baseline_ci95": [
+        0.2894338118022329,
+        0.5151515151515151
+      ],
+      "candidate_ci95": [
+        0.39472757598220903,
+        0.620253164556962
+      ],
+      "delta_ci_excludes_zero": true
+    },
+    "f1": {
+      "baseline": 0.5714285714285714,
+      "candidate": 0.672566371681416,
+      "delta": 0.10113780025284458,
+      "delta_ci95": [
+        0.02996721100681497,
+        0.18292955139372827
+      ],
+      "baseline_ci95": [
+        0.44893157262905165,
+        0.68
+      ],
+      "candidate_ci95": [
+        0.5660282065942444,
+        0.765625
+      ],
+      "delta_ci_excludes_zero": true
+    },
+    "accuracy": {
+      "baseline": 0.55,
+      "candidate": 0.63,
+      "delta": 0.07999999999999996,
+      "delta_ci95": [
+        0.020000000000000018,
+        0.14000000000000007
+      ],
+      "baseline_ci95": [
+        0.45,
+        0.65
+      ],
+      "candidate_ci95": [
+        0.54,
+        0.72
+      ],
+      "delta_ci_excludes_zero": true
+    }
+  },
+  "mcnemar_overall": {
+    "positive_samples": 75,
+    "baseline_detected": 30,
+    "candidate_detected": 38,
+    "miss_to_hit_b": 9,
+    "hit_to_miss_c": 1,
+    "discordant": 10,
+    "mcnemar_exact_p": 0.021484375,
+    "significant_0.05": true
+  },
+  "screw": {
+    "n": 72,
+    "bootstrap": {
+      "image_auroc": {
+        "baseline": 0.8320855614973262,
+        "candidate": 0.7796791443850267,
+        "delta": -0.05240641711229943,
+        "delta_ci95": [
+          -0.13727180527383362,
+          0.023616662528964022
+        ],
+        "baseline_ci95": [
+          0.7226699770817417,
+          0.9242111376609583
+        ],
+        "candidate_ci95": [
+          0.6613627576154593,
+          0.8879762021865601
+        ],
+        "delta_ci_excludes_zero": false
+      },
+      "recall": {
+        "baseline": 0.18181818181818182,
+        "candidate": 0.32727272727272727,
+        "delta": 0.14545454545454545,
+        "delta_ci95": [
+          0.048313782991202335,
+          0.25455436720142594
+        ],
+        "baseline_ci95": [
+          0.08924655388471178,
+          0.28846153846153844
+        ],
+        "candidate_ci95": [
+          0.2037037037037037,
+          0.4510266370699221
+        ],
+        "delta_ci_excludes_zero": true
+      },
+      "f1": {
+        "baseline": 0.3076923076923077,
+        "candidate": 0.4931506849315068,
+        "delta": 0.1854583772391991,
+        "delta_ci95": [
+          0.060003434002322595,
+          0.3205479452054794
+        ],
+        "baseline_ci95": [
+          0.1638683236382866,
+          0.44776119402985076
+        ],
+        "candidate_ci95": [
+          0.3384615384615385,
+          0.6216654966654964
+        ],
+        "delta_ci_excludes_zero": true
+      },
+      "accuracy": {
+        "baseline": 0.375,
+        "candidate": 0.4861111111111111,
+        "delta": 0.1111111111111111,
+        "delta_ci95": [
+          0.04131944444444443,
+          0.19444444444444448
+        ],
+        "baseline_ci95": [
+          0.2638888888888889,
+          0.48645833333333144
+        ],
+        "candidate_ci95": [
+          0.375,
+          0.5972222222222222
+        ],
+        "delta_ci_excludes_zero": true
+      }
+    },
+    "mcnemar_positive": {
+      "positive_samples": 55,
+      "baseline_detected": 10,
+      "candidate_detected": 18,
+      "miss_to_hit_b": 9,
+      "hit_to_miss_c": 1,
+      "discordant": 10,
+      "mcnemar_exact_p": 0.021484375,
+      "significant_0.05": true
+    }
+  }
+}
