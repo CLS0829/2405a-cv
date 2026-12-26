@@ -41,6 +41,9 @@ def main() -> None:
     ap.add_argument("--device", default=None)
     ap.add_argument("--model", default=None)
     ap.add_argument("--name", default=None, help="实验名（默认带版本/时间戳）")
+    ap.add_argument("--version", default="v0.1.0", help="指标文件名中的版本/实验标签")
+    ap.add_argument("--latest-name", default="D01_yolov8n_latest.json",
+                    help="latest 指针 JSON 文件名；传空字符串则不写 latest")
     ap.add_argument("--skip-test", action="store_true", help="只训练不评 test")
     args = ap.parse_args()
 
@@ -51,7 +54,7 @@ def main() -> None:
     imgsz = args.imgsz or int(base.get("imgsz", 640))
     device = args.device if args.device is not None else str(base.get("device", 0))
     model_name = args.model or base.get("model", "yolov8n.pt")
-    version = "v0.1.0"
+    version = args.version
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     run_name = args.name or f"yolov8n-d01-{version}_{ts}"
 
@@ -129,9 +132,11 @@ def main() -> None:
     metrics_dir = ensure_dir(REPORTS_DIR / "metrics")
     out = metrics_dir / f"D01_yolov8n_{version}_{ts}.json"
     out.write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
-    latest = metrics_dir / "D01_yolov8n_latest.json"
-    latest.write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
     print(f"[D01] 指标已保存: {out}")
+    if args.latest_name:
+        latest = metrics_dir / args.latest_name
+        latest.write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
+        print(f"[D01] latest 指针: {latest}")
 
 
 if __name__ == "__main__":
