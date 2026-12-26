@@ -289,13 +289,21 @@ def _link_or_copy(src: Path, dst: Path) -> None:
 def write_yolo_tree(splits: Dict[str, List[dict]], yolo_dir: Path) -> None:
     """生成 Ultralytics 标准 images/labels 镜像；图片硬链接，标签为 txt。"""
     for split, rows in splits.items():
-        img_dir = ensure_dir(yolo_dir / "images" / split)
-        lbl_dir = ensure_dir(yolo_dir / "labels" / split)
+        img_dir = yolo_dir / "images" / split
+        lbl_dir = yolo_dir / "labels" / split
+        # 幂等重建：标签命名必须与图片 stem 完全一致（xxx_test.jpg -> xxx_test.txt），
+        # 清空旧产物可避免早期按 image_id 命名的残留 txt 干扰扫描。
+        for d in (img_dir, lbl_dir):
+            if d.exists():
+                shutil.rmtree(d)
+            d.mkdir(parents=True, exist_ok=True)
         for r in rows:
-            _link_or_copy(r["image_path"], img_dir / r["image_path"].name)
+            img_name = r["image_path"].name
+            _link_or_copy(r["image_path"], img_dir / img_name)
             lines = to_yolo_lines(r["boxes"], r["width"] or 640,
                                   r["height"] or 640)
-            (lbl_dir / f"{r['image_id']}.txt").write_text(
+            label_path = lbl_dir / f"{Path(img_name).stem}.txt"
+            label_path.write_text(
                 "\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
     # 运行时 data yaml（path 为本机绝对路径；该目录被 .gitignore 忽略，不入库）。

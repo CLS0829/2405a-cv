@@ -94,10 +94,15 @@ def test_prepare_end_to_end(tmp_path):
         text = csv_path.read_text(encoding="utf-8-sig")
         assert "image_id" in text and "_test.jpg" in text
 
-    # YOLO 标签镜像：每张图一个 txt，每行 5 列、类别 0~5。
+    # YOLO 标签镜像：每张图一个同名 txt（xxx_test.jpg -> xxx_test.txt），
+    # 每行 5 列、类别 0~5。
+    img_root = ds_root / "processed" / "yolo" / "images"
     lbl_root = ds_root / "processed" / "yolo" / "labels"
+    img_stems = {p.stem for p in img_root.rglob("*.jpg")}
     txt_files = list(lbl_root.rglob("*.txt"))
+    lbl_stems = {p.stem for p in txt_files}
     assert len(txt_files) == 28
+    assert img_stems == lbl_stems
     for f in txt_files:
         for line in f.read_text().splitlines():
             parts = line.split()
