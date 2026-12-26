@@ -1,0 +1,73 @@
+{
+  "dataset_id": "D01",
+  "dataset_name": "DeepPCB",
+  "version": "v1.0",
+  "created_at": "2026-12-26T10:11:20",
+  "source": "https://github.com/tangsanli5201/DeepPCB (MIT, research use)",
+  "raw_dir": "datasets/D01_DeepPCB/raw/DeepPCB-master/PCBData",
+  "categories": [
+    "open",
+    "short",
+    "mousebite",
+    "spur",
+    "copper",
+    "pin-hole"
+  ],
+  "image_size": 640,
+  "split": {
+    "method": "official_trainval_test + stratified_val_from_trainval",
+    "seed": 42,
+    "val_ratio_from_trainval": 0.1,
+    "test_used_for_fitting_or_threshold": false
+  },
+  "stats": {
+    "generated_at": "2026-12-26T10:11:20",
+    "seed": 42,
+    "val_ratio_from_trainval": 0.1,
+    "class_names": [
+      "open",
+      "short",
+      "mousebite",
+      "spur",
+      "copper",
+      "pin-hole"
+    ],
+    "split_counts": {
+      "train": 900,
+      "val": 100,
+      "test": 500
+    },
+    "boxes_per_split": {
+      "train": 6198,
+      "val": 675,
+      "test": 3140
+    },
+    "total_images": 1500,
+    "total_boxes": 10013,
+    "corrupt_images": 0,
+    "class_box_counts": {
+      "open": 1942,
+      "short": 1506,
+      "mousebite": 1965,
+      "spur": 1625,
+      "pin-hole": 1501,
+      "copper": 1474
+    },
+    "box_size_counts_640_coco": {
+      "small": 3204,
+      "medium": 6802,
+      "large": 7
+    },
+    "issue_count": 0,
+    "issues_sample": [],
+    "test_used_for_fitting_or_threshold": false
+  },
+  "files": {
+    "all_samples": "datasets/D01_DeepPCB/processed/all_samples.csv",
+    "train": "datasets/D01_DeepPCB/splits/train.csv",
+    "val": "datasets/D01_DeepPCB/splits/val.csv",
+    "test": "datasets/D01_DeepPCB/splits/test.csv",
+    "yolo_dir": "datasets/D01_DeepPCB/processed/yolo",
+    "quality_report": "reports/data_quality_D01_v1.0.md"
+  }
+}

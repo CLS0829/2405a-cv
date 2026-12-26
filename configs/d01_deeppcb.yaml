@@ -1,0 +1,37 @@
+# D01 DeepPCB 数据准备与检测基线配置（工单03-1）
+# 路径均相对仓库根目录；代码通过 src.common.paths 解析，不写死本机绝对路径。
+dataset_id: D01
+dataset_name: DeepPCB
+# 相对 datasets/D01_DeepPCB/ 数据集根目录（代码会自动拼前缀）。
+raw_subdir: raw/DeepPCB-master/PCBData
+image_size: 640
+
+# 官方 6 类，顺序与原始标注 type=1..6 严格对应；YOLO 下标为 0..5。
+classes:
+  - open
+  - short
+  - mousebite
+  - spur
+  - copper
+  - pin-hole
+
+split:
+  method: official_trainval_test + stratified_val_from_trainval
+  seed: 42
+  val_ratio_from_trainval: 0.1
+  # test 仅最终评测使用，禁止用于训练、阈值或超参选择。
+  test_used_for_fitting_or_threshold: false
+
+# COCO 风格面积分组阈值（像素面积，按 640x640）。
+size_buckets_px2:
+  small_below: 1024      # 32^2
+  medium_below: 9216     # 96^2
+
+baseline:
+  model: yolov8n.pt
+  epochs: 100
+  imgsz: 640
+  batch: 16
+  device: 0
+  project: experiments/runs/d01
+  name: yolov8n-d01-v0.1.0
