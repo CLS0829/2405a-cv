@@ -1,0 +1,59 @@
+{
+  "dataset_id": "D01",
+  "model": "yolov8n",
+  "version": "v0.1.0",
+  "created_at": "2026-12-26T10:27:30",
+  "run_dir": "C:/Users/caolisheng/Desktop/工单/工单02/experiments/runs/d01/yolov8n-d01-v0.1.0_20261226_101515",
+  "best_pt": "C:/Users/caolisheng/Desktop/工单/工单02/experiments/runs/d01/yolov8n-d01-v0.1.0_20261226_101515/weights/best.pt",
+  "train_args": {
+    "epochs": 100,
+    "batch": 16,
+    "imgsz": 640,
+    "device": "0",
+    "seed": 42,
+    "patience": 30,
+    "project": "C:\\Users\\caolisheng\\Desktop\\工单\\工单02\\experiments\\runs\\d01",
+    "name": "yolov8n-d01-v0.1.0_20261226_101515",
+    "exist_ok": false,
+    "verbose": true
+  },
+  "split": {
+    "train": 900,
+    "val": 100,
+    "test": 500
+  },
+  "test_evaluated_once_after_training": true,
+  "note": "best/早停仅用 train+val；test 为锁定一次性评估。",
+  "test_metrics": {
+    "precision": 0.9447742653021681,
+    "recall": 0.9465226070189655,
+    "mAP50": 0.9592006559102176,
+    "mAP50_95": 0.7322036027457854,
+    "per_class": {
+      "open": {
+        "ap50": 0.9733224698658799,
+        "ap50_95": 0.6591552498624956
+      },
+      "short": {
+        "ap50": 0.9169319601497292,
+        "ap50_95": 0.6148183250348224
+      },
+      "mousebite": {
+        "ap50": 0.9823542669359293,
+        "ap50_95": 0.7181039573347954
+      },
+      "spur": {
+        "ap50": 0.9735407743925467,
+        "ap50_95": 0.7246145422098881
+      },
+      "copper": {
+        "ap50": 0.9858563638302829,
+        "ap50_95": 0.8880579999732914
+      },
+      "pin-hole": {
+        "ap50": 0.9231981002869379,
+        "ap50_95": 0.7884715420594197
+      }
+    }
+  }
+}

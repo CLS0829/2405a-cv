@@ -1,0 +1,295 @@
+{
+  "dataset_id": "D01",
+  "split": "test",
+  "n_images": 500,
+  "weights": "C:/Users/caolisheng/Desktop/工单/工单02/experiments/runs/d01/yolov8n-d01-v0.1.0_20261226_101515/weights/best.pt",
+  "conf_thr": 0.25,
+  "evaluated_at": "2026-12-26T10:31:56",
+  "note": "固定工作点GT召回/精确率; 非COCO AP; test未用于选阈值。",
+  "thresholds": {
+    "0.33": {
+      "iou_thr": 0.33,
+      "conf_thr": 0.25,
+      "match_rule": "same_class_greedy_iou; deeppcb_official_iou=0.33",
+      "overall": {
+        "gt": 3140,
+        "matched": 3049,
+        "recall": 0.9710191082802547,
+        "pred": 3446,
+        "tp": 3049,
+        "fp": 397,
+        "precision": 0.8847939640162508
+      },
+      "by_size": {
+        "small": {
+          "gt": 962,
+          "matched": 951,
+          "recall": 0.9885654885654885
+        },
+        "medium": {
+          "gt": 2177,
+          "matched": 2097,
+          "recall": 0.9632521819016996
+        },
+        "large": {
+          "gt": 1,
+          "matched": 1,
+          "recall": 1.0
+        }
+      },
+      "by_class": {
+        "open": {
+          "gt": 659,
+          "matched": 648,
+          "recall": 0.9833080424886191
+        },
+        "short": {
+          "gt": 478,
+          "matched": 439,
+          "recall": 0.9184100418410042
+        },
+        "mousebite": {
+          "gt": 586,
+          "matched": 577,
+          "recall": 0.984641638225256
+        },
+        "spur": {
+          "gt": 483,
+          "matched": 464,
+          "recall": 0.9606625258799172
+        },
+        "copper": {
+          "gt": 464,
+          "matched": 453,
+          "recall": 0.9762931034482759
+        },
+        "pin-hole": {
+          "gt": 470,
+          "matched": 468,
+          "recall": 0.9957446808510638
+        }
+      },
+      "by_class_size": {
+        "open": {
+          "small": {
+            "gt": 165,
+            "matched": 164,
+            "recall": 0.9939393939393939
+          },
+          "medium": {
+            "gt": 493,
+            "matched": 483,
+            "recall": 0.9797160243407708
+          },
+          "large": {
+            "gt": 1,
+            "matched": 1,
+            "recall": 1.0
+          }
+        },
+        "short": {
+          "small": {
+            "gt": 46,
+            "matched": 44,
+            "recall": 0.9565217391304348
+          },
+          "medium": {
+            "gt": 432,
+            "matched": 395,
+            "recall": 0.9143518518518519
+          }
+        },
+        "mousebite": {
+          "small": {
+            "gt": 261,
+            "matched": 258,
+            "recall": 0.9885057471264368
+          },
+          "medium": {
+            "gt": 325,
+            "matched": 319,
+            "recall": 0.9815384615384616
+          }
+        },
+        "spur": {
+          "small": {
+            "gt": 187,
+            "matched": 186,
+            "recall": 0.9946524064171123
+          },
+          "medium": {
+            "gt": 296,
+            "matched": 278,
+            "recall": 0.9391891891891891
+          }
+        },
+        "copper": {
+          "small": {
+            "gt": 85,
+            "matched": 81,
+            "recall": 0.9529411764705882
+          },
+          "medium": {
+            "gt": 379,
+            "matched": 372,
+            "recall": 0.9815303430079155
+          }
+        },
+        "pin-hole": {
+          "small": {
+            "gt": 218,
+            "matched": 218,
+            "recall": 1.0
+          },
+          "medium": {
+            "gt": 252,
+            "matched": 250,
+            "recall": 0.9920634920634921
+          }
+        }
+      }
+    },
+    "0.5": {
+      "iou_thr": 0.5,
+      "conf_thr": 0.25,
+      "match_rule": "same_class_greedy_iou; deeppcb_official_iou=0.33",
+      "overall": {
+        "gt": 3140,
+        "matched": 3040,
+        "recall": 0.9681528662420382,
+        "pred": 3446,
+        "tp": 3040,
+        "fp": 406,
+        "precision": 0.8821822402785838
+      },
+      "by_size": {
+        "small": {
+          "gt": 962,
+          "matched": 950,
+          "recall": 0.9875259875259875
+        },
+        "medium": {
+          "gt": 2177,
+          "matched": 2089,
+          "recall": 0.9595774000918695
+        },
+        "large": {
+          "gt": 1,
+          "matched": 1,
+          "recall": 1.0
+        }
+      },
+      "by_class": {
+        "open": {
+          "gt": 659,
+          "matched": 645,
+          "recall": 0.9787556904400607
+        },
+        "short": {
+          "gt": 478,
+          "matched": 434,
+          "recall": 0.9079497907949791
+        },
+        "mousebite": {
+          "gt": 586,
+          "matched": 576,
+          "recall": 0.9829351535836177
+        },
+        "spur": {
+          "gt": 483,
+          "matched": 464,
+          "recall": 0.9606625258799172
+        },
+        "copper": {
+          "gt": 464,
+          "matched": 453,
+          "recall": 0.9762931034482759
+        },
+        "pin-hole": {
+          "gt": 470,
+          "matched": 468,
+          "recall": 0.9957446808510638
+        }
+      },
+      "by_class_size": {
+        "open": {
+          "small": {
+            "gt": 165,
+            "matched": 163,
+            "recall": 0.9878787878787879
+          },
+          "medium": {
+            "gt": 493,
+            "matched": 481,
+            "recall": 0.9756592292089249
+          },
+          "large": {
+            "gt": 1,
+            "matched": 1,
+            "recall": 1.0
+          }
+        },
+        "short": {
+          "small": {
+            "gt": 46,
+            "matched": 44,
+            "recall": 0.9565217391304348
+          },
+          "medium": {
+            "gt": 432,
+            "matched": 390,
+            "recall": 0.9027777777777778
+          }
+        },
+        "mousebite": {
+          "small": {
+            "gt": 261,
+            "matched": 258,
+            "recall": 0.9885057471264368
+          },
+          "medium": {
+            "gt": 325,
+            "matched": 318,
+            "recall": 0.9784615384615385
+          }
+        },
+        "spur": {
+          "small": {
+            "gt": 187,
+            "matched": 186,
+            "recall": 0.9946524064171123
+          },
+          "medium": {
+            "gt": 296,
+            "matched": 278,
+            "recall": 0.9391891891891891
+          }
+        },
+        "copper": {
+          "small": {
+            "gt": 85,
+            "matched": 81,
+            "recall": 0.9529411764705882
+          },
+          "medium": {
+            "gt": 379,
+            "matched": 372,
+            "recall": 0.9815303430079155
+          }
+        },
+        "pin-hole": {
+          "small": {
+            "gt": 218,
+            "matched": 218,
+            "recall": 1.0
+          },
+          "medium": {
+            "gt": 252,
+            "matched": 250,
+            "recall": 0.9920634920634921
+          }
+        }
+      }
+    }
+  }
+}
