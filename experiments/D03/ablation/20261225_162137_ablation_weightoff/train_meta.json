@@ -1,0 +1,37 @@
+{
+  "run_id": "20261225_162137",
+  "variant": "weightoff",
+  "dataset_id": "D03",
+  "model_version": "ablation_weightoff",
+  "spec": {
+    "backbone": "resnet18",
+    "profile": "baseline",
+    "class_weight": false,
+    "batch_size": 64
+  },
+  "params": {
+    "epochs": 12,
+    "patience": 4,
+    "lr": 0.001,
+    "seed": 42,
+    "image_size": 224
+  },
+  "train_size": 5638,
+  "val_size": 995,
+  "best_epoch": 9,
+  "best_val_f1": 0.9955476402493322,
+  "duration_sec": 394.0,
+  "environment": {
+    "python": "3.11.18",
+    "torch": "2.4.1+cu121",
+    "cuda": "12.1",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU"
+  },
+  "git": {
+    "commit": "",
+    "branch": "",
+    "dirty": false
+  },
+  "weights": "models/D03_Casting/ablation_weightoff.pt",
+  "updated_latest_pointer": false
+}

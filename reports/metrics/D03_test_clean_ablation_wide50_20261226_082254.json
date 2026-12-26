@@ -1,0 +1,55 @@
+{
+  "variant": "wide50",
+  "backbone": "wide_resnet50_2",
+  "augment_profile": "baseline",
+  "class_balanced_loss": true,
+  "best_epoch": 8,
+  "best_val_f1": 0.9937777777777778,
+  "test_csv": "test_clean.csv",
+  "n_test": 651,
+  "thresholds": {
+    "fixed_0.5": {
+      "threshold": 0.5,
+      "accuracy": 0.9923195084485407,
+      "precision_NG": 0.9890829694323144,
+      "recall_NG": 1.0,
+      "f1_NG": 0.9945115257958288,
+      "confusion_matrix": [
+        [
+          193,
+          5
+        ],
+        [
+          0,
+          453
+        ]
+      ],
+      "support": {
+        "OK": 198,
+        "NG": 453
+      }
+    },
+    "val_best_f1_threshold": {
+      "threshold": 0.6,
+      "accuracy": 0.9969278033794163,
+      "precision_NG": 0.9956043956043956,
+      "recall_NG": 1.0,
+      "f1_NG": 0.9977973568281938,
+      "confusion_matrix": [
+        [
+          196,
+          2
+        ],
+        [
+          0,
+          453
+        ]
+      ],
+      "support": {
+        "OK": 198,
+        "NG": 453
+      }
+    }
+  },
+  "predictions_csv": "experiments/predictions/D03_test_clean_ablation_wide50_20261226_082254.csv"
+}

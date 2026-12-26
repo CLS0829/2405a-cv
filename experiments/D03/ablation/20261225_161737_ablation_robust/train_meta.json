@@ -1,0 +1,37 @@
+{
+  "run_id": "20261225_161737",
+  "variant": "robust",
+  "dataset_id": "D03",
+  "model_version": "ablation_robust",
+  "spec": {
+    "backbone": "resnet18",
+    "profile": "robust",
+    "class_weight": true,
+    "batch_size": 64
+  },
+  "params": {
+    "epochs": 12,
+    "patience": 4,
+    "lr": 0.001,
+    "seed": 42,
+    "image_size": 224
+  },
+  "train_size": 5638,
+  "val_size": 995,
+  "best_epoch": 2,
+  "best_val_f1": 0.9946524064171123,
+  "duration_sec": 239.3,
+  "environment": {
+    "python": "3.11.18",
+    "torch": "2.4.1+cu121",
+    "cuda": "12.1",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU"
+  },
+  "git": {
+    "commit": "",
+    "branch": "",
+    "dirty": false
+  },
+  "weights": "models/D03_Casting/ablation_robust.pt",
+  "updated_latest_pointer": false
+}

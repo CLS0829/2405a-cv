@@ -1,0 +1,161 @@
+{
+  "model_version": "resnet18-d03-v0.1.0",
+  "predictions_csv": "experiments/predictions/D03_test_clean_resnet18-d03-v0.1.0_20261224_162838.csv",
+  "created_at": "2026-12-26T08:23:23",
+  "counts": {
+    "FN": 3,
+    "FP": 0,
+    "TP": 2,
+    "TN": 2
+  },
+  "disclaimer": "Grad-CAM 仅为模型分类关注区域的可视化解释；D03 无像素级缺陷标注，热力图不是真实缺陷分割掩码，不能用于分割指标。",
+  "cases": [
+    {
+      "kind": "FN",
+      "case_id": "D03_TESTCLEAN_0080",
+      "input_path": "datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_150.jpeg",
+      "gt": "NG",
+      "pred": "OK",
+      "ng_prob": 0.07754867523908615,
+      "figure": "reports/figures/d03_gradcam/resnet18-d03-v0.1.0_20261226_082321/FN_D03_TESTCLEAN_0080.png",
+      "cam_targets": [
+        {
+          "target_class": "OK",
+          "probs": [
+            0.9224513173103333,
+            0.07754867523908615
+          ]
+        },
+        {
+          "target_class": "NG",
+          "probs": [
+            0.9224513173103333,
+            0.07754867523908615
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "FN",
+      "case_id": "D03_TESTCLEAN_0122",
+      "input_path": "datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_1591.jpeg",
+      "gt": "NG",
+      "pred": "OK",
+      "ng_prob": 0.09957469999790192,
+      "figure": "reports/figures/d03_gradcam/resnet18-d03-v0.1.0_20261226_082321/FN_D03_TESTCLEAN_0122.png",
+      "cam_targets": [
+        {
+          "target_class": "OK",
+          "probs": [
+            0.9004253149032593,
+            0.09957469999790192
+          ]
+        },
+        {
+          "target_class": "NG",
+          "probs": [
+            0.9004253149032593,
+            0.09957469999790192
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "FN",
+      "case_id": "D03_TESTCLEAN_0185",
+      "input_path": "datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_2102.jpeg",
+      "gt": "NG",
+      "pred": "OK",
+      "ng_prob": 0.25138136744499207,
+      "figure": "reports/figures/d03_gradcam/resnet18-d03-v0.1.0_20261226_082321/FN_D03_TESTCLEAN_0185.png",
+      "cam_targets": [
+        {
+          "target_class": "OK",
+          "probs": [
+            0.7486186623573303,
+            0.25138136744499207
+          ]
+        },
+        {
+          "target_class": "NG",
+          "probs": [
+            0.7486186623573303,
+            0.25138136744499207
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "TP",
+      "case_id": "D03_TESTCLEAN_0429",
+      "input_path": "datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/new__0_3645.jpeg",
+      "gt": "NG",
+      "pred": "NG",
+      "ng_prob": 1.0,
+      "figure": "reports/figures/d03_gradcam/resnet18-d03-v0.1.0_20261226_082321/TP_D03_TESTCLEAN_0429.png",
+      "cam_targets": [
+        {
+          "target_class": "NG",
+          "probs": [
+            4.6975660694670296e-08,
+            1.0
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "TP",
+      "case_id": "D03_TESTCLEAN_0017",
+      "input_path": "datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_1211.jpeg",
+      "gt": "NG",
+      "pred": "NG",
+      "ng_prob": 1.0,
+      "figure": "reports/figures/d03_gradcam/resnet18-d03-v0.1.0_20261226_082321/TP_D03_TESTCLEAN_0017.png",
+      "cam_targets": [
+        {
+          "target_class": "NG",
+          "probs": [
+            1.4166714676355774e-12,
+            1.0
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "TN",
+      "case_id": "D03_TESTCLEAN_0533",
+      "input_path": "datasets/D03_Casting/raw/casting_data/casting_data/test/ok_front/cast_ok_0_2805.jpeg",
+      "gt": "OK",
+      "pred": "OK",
+      "ng_prob": 1.077930301107699e-05,
+      "figure": "reports/figures/d03_gradcam/resnet18-d03-v0.1.0_20261226_082321/TN_D03_TESTCLEAN_0533.png",
+      "cam_targets": [
+        {
+          "target_class": "OK",
+          "probs": [
+            0.9999892711639404,
+            1.077930301107699e-05
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "TN",
+      "case_id": "D03_TESTCLEAN_0580",
+      "input_path": "datasets/D03_Casting/raw/casting_data/casting_data/test/ok_front/cast_ok_0_5533.jpeg",
+      "gt": "OK",
+      "pred": "OK",
+      "ng_prob": 1.5119007912289817e-05,
+      "figure": "reports/figures/d03_gradcam/resnet18-d03-v0.1.0_20261226_082321/TN_D03_TESTCLEAN_0580.png",
+      "cam_targets": [
+        {
+          "target_class": "OK",
+          "probs": [
+            0.999984860420227,
+            1.5119007912289817e-05
+          ]
+        }
+      ]
+    }
+  ]
+}

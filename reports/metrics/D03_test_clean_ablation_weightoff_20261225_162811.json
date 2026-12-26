@@ -1,0 +1,55 @@
+{
+  "variant": "weightoff",
+  "backbone": "resnet18",
+  "augment_profile": "baseline",
+  "class_balanced_loss": false,
+  "best_epoch": 9,
+  "best_val_f1": 0.9955476402493322,
+  "test_csv": "test_clean.csv",
+  "n_test": 651,
+  "thresholds": {
+    "fixed_0.5": {
+      "threshold": 0.5,
+      "accuracy": 0.9984639016897081,
+      "precision_NG": 1.0,
+      "recall_NG": 0.9977924944812362,
+      "f1_NG": 0.9988950276243094,
+      "confusion_matrix": [
+        [
+          198,
+          0
+        ],
+        [
+          1,
+          452
+        ]
+      ],
+      "support": {
+        "OK": 198,
+        "NG": 453
+      }
+    },
+    "val_best_f1_threshold": {
+      "threshold": 0.8,
+      "accuracy": 0.9969278033794163,
+      "precision_NG": 1.0,
+      "recall_NG": 0.9955849889624724,
+      "f1_NG": 0.9977876106194691,
+      "confusion_matrix": [
+        [
+          198,
+          0
+        ],
+        [
+          2,
+          451
+        ]
+      ],
+      "support": {
+        "OK": 198,
+        "NG": 453
+      }
+    }
+  },
+  "predictions_csv": "experiments/predictions/D03_test_clean_ablation_weightoff_20261225_162811.csv"
+}

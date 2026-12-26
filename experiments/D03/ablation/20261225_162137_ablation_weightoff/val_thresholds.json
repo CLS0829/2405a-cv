@@ -1,0 +1,29 @@
+{
+  "note": "阈值仅由 val 概率选择；test 不参与阈值/早停/骨干选择。",
+  "threshold_0.5": {
+    "threshold": 0.5,
+    "accuracy": 0.9949748743718593,
+    "precision_NG": 1.0,
+    "recall_NG": 0.9911347517730497,
+    "f1_NG": 0.9955476402493322,
+    "pred_ng_count": 559
+  },
+  "val_best_f1": {
+    "selected_by": "val_f1",
+    "threshold": 0.8,
+    "accuracy": 0.9949748743718593,
+    "precision_NG": 1.0,
+    "recall_NG": 0.9911347517730497,
+    "f1_NG": 0.9955476402493322,
+    "pred_ng_count": 559
+  },
+  "val_precision_floor_0.99": {
+    "selected_by": "val_recall_max_with_precision>=0.99",
+    "threshold": 0.2,
+    "accuracy": 0.9919597989949749,
+    "precision_NG": 0.994661921708185,
+    "recall_NG": 0.9911347517730497,
+    "f1_NG": 0.9928952042628775,
+    "pred_ng_count": 562
+  }
+}
