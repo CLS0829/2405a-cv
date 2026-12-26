@@ -16,7 +16,7 @@ from PIL import Image
 from ..common.config import load_config, resolve_project_path
 from ..common.paths import PROJECT_ROOT
 from .d03_dataset import build_transforms
-from .model import build_resnet18
+from .model import build_classifier
 
 
 class ModelNotFoundError(FileNotFoundError):
@@ -38,11 +38,14 @@ class D03Predictor:
 
         weights_path, resolved_version = self._resolve_weights(model_version)
         self.model_version = resolved_version
-        self.model = build_resnet18(num_classes=2, pretrained=False).to(self.device)
         try:
             ckpt = torch.load(weights_path, map_location=self.device, weights_only=False)
         except Exception as e:
             raise ModelNotFoundError(f"权重加载失败: {weights_path} ({e})") from e
+        # 工单03-1 消融权重会记录 backbone；工单02 旧 checkpoint 无此字段，按 resnet18。
+        backbone = ckpt.get("backbone", "resnet18") if isinstance(ckpt, dict) else "resnet18"
+        self.backbone = backbone
+        self.model = build_classifier(backbone, num_classes=2, pretrained=False).to(self.device)
         state = ckpt.get("state_dict", ckpt)
         self.model.load_state_dict(state)
         self.model.eval()

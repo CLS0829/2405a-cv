@@ -6,20 +6,53 @@ from pathlib import Path
 import pandas as pd
 import torch
 from PIL import Image
+from torch import nn
 from torch.utils.data import Dataset
 from torchvision import transforms
 
 from ..common.paths import PROJECT_ROOT
 
 
-def build_transforms(image_size: int = 224, train: bool = True,
-                    mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225)):
-    """训练集做温和增强；验证/测试只做确定性缩放与归一化。
+class AddGaussianNoise(nn.Module):
+    """在 ToTensor 后的 [0,1] 张量上加轻度高斯噪声（模拟拍摄噪点）。
 
-    铸件是固定顶视拍摄，使用翻转/小角度旋转符合物理合理性；
-    不做会改变缺陷形态的强扭曲。
+    以 nn.Module 实现而非 lambda，便于 Windows 多进程 pickle；
+    教学场景默认 p 较小，避免把缺陷纹理淹没。
     """
-    if train:
+
+    def __init__(self, std: float = 0.02, p: float = 0.25):
+        super().__init__()
+        self.std = float(std)
+        self.p = float(p)
+
+    def forward(self, tensor: torch.Tensor) -> torch.Tensor:
+        if self.std <= 0 or torch.rand(1).item() > self.p:
+            return tensor
+        return (tensor + torch.randn_like(tensor) * self.std).clamp_(0.0, 1.0)
+
+
+def build_transforms(image_size: int = 224, train: bool = True,
+                    mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225),
+                    profile: str = "baseline"):
+    """构造预处理流水线。
+
+    - train=False：验证/测试只做确定性缩放与归一化，profile 不生效。
+    - profile="baseline"：工单02 温和增强（翻转/小角度旋转/轻度颜色抖动），
+      保持与 resnet18-d03-v0.1.0 一致，便于复现。
+    - profile="robust"：工单03-1 任务3 的增强对照，在不改变缺陷形态的前提下，
+      增加轻微尺度/平移（RandomResizedCrop）、稍大旋转与光照抖动、
+      轻度模糊与传感器噪声，模拟距离/光照/失焦/噪点变化。
+
+    铸件是固定顶视拍摄，不使用强透视/强扭曲，避免人为制造不存在的缺陷形态。
+    """
+    if not train:
+        return transforms.Compose([
+            transforms.Resize((image_size, image_size)),
+            transforms.ToTensor(),
+            transforms.Normalize(mean=mean, std=std),
+        ])
+
+    if profile == "baseline":
         return transforms.Compose([
             transforms.Resize((image_size, image_size)),
             transforms.RandomHorizontalFlip(p=0.5),
@@ -29,11 +62,26 @@ def build_transforms(image_size: int = 224, train: bool = True,
             transforms.ToTensor(),
             transforms.Normalize(mean=mean, std=std),
         ])
-    return transforms.Compose([
-        transforms.Resize((image_size, image_size)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=mean, std=std),
-    ])
+
+    if profile == "robust":
+        return transforms.Compose([
+            # scale 下限 0.85、比例接近 1，只模拟轻微距离/平移，不剧烈裁切缺陷。
+            transforms.RandomResizedCrop(
+                image_size, scale=(0.85, 1.0), ratio=(0.96, 1.04),
+                antialias=True),
+            transforms.RandomHorizontalFlip(p=0.5),
+            transforms.RandomVerticalFlip(p=0.5),
+            transforms.RandomRotation(degrees=15),
+            transforms.ColorJitter(brightness=0.15, contrast=0.15,
+                                   saturation=0.08, hue=0.02),
+            transforms.RandomApply(
+                [transforms.GaussianBlur(kernel_size=3, sigma=(0.1, 1.0))], p=0.2),
+            transforms.ToTensor(),
+            AddGaussianNoise(std=0.02, p=0.25),
+            transforms.Normalize(mean=mean, std=std),
+        ])
+
+    raise ValueError(f"未知增强 profile: {profile}（可选 baseline/robust）")
 
 
 class CastingCSVDataset(Dataset):
