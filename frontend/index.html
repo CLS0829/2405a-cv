@@ -29,12 +29,13 @@ function latestBySource(evals) {
 
 async function main() {
   el.innerHTML = `<div class="empty">加载中…</div>`;
-  const [datasets, evals, badcases, golden, models] = await Promise.all([
+  const [datasets, evals, badcases, golden, models, d01] = await Promise.all([
     QC.api.get("/api/datasets").catch(() => []),
     QC.api.get("/api/evaluations").catch(() => []),
     QC.api.get("/api/badcases").catch(() => []),
     QC.api.get("/api/golden/D03").catch(() => null),
     QC.api.get("/api/models").catch(() => []),
+    QC.api.get("/api/d01/metrics").catch(() => ({ available: false })),
   ]);
   const bySource = latestBySource(evals);
   const clean = bySource["test_clean"];
@@ -70,8 +71,8 @@ async function main() {
           <ul>
             <li class="done">D03 ResNet18 训练 + best checkpoint</li>
             <li class="done">单样本上传 / 路径推理统一接口</li>
-            <li class="todo">D01 YOLO、D02 PatchCore、D04 音频基线</li>
-            <li class="todo">检测框 / 热力图 / 频谱可视化</li>
+            <li class="done">D01 YOLOv8n 基线（test mAP@0.5 见下表）+ <a href="pcb.html">PCB 检测网页</a></li>
+            <li class="todo">D02 PatchCore、D04 音频基线；热力图/频谱可视化</li>
           </ul>
         </div>
         <div class="arrow">→</div>
@@ -106,6 +107,11 @@ async function main() {
                 return `<div class="small mono">${s}: F1 ${QC.pct(m.f1_NG,2)} · Acc ${QC.pct(m.accuracy,2)}</div>`;
               }).join("");
             }
+            if (id === "D01" && d01 && d01.available) {
+              const t = d01.test_metrics || {};
+              metric = `<div class="small mono">test: mAP50 ${QC.pct(t.mAP50,2)} · P ${QC.pct(t.precision,2)} · R ${QC.pct(t.recall,2)}</div>
+                <a class="small" href="pcb.html">打开检测演示 →</a>`;
+            }
             return `<tr>
               <td><b>${id}</b><div class="small muted">${QC.esc(meta.name)}</div></td>
               <td>${QC.esc(meta.task)}<div class="small muted">${QC.esc(meta.base)}</div></td>
@@ -137,6 +143,7 @@ async function main() {
           : QC.emptyBox("暂无评测记录")}
         <div class="flex mt12">
           <a class="btn sm" href="inference.html">单样本验证</a>
+          <a class="btn sm" href="pcb.html">PCB 检测演示</a>
           <a class="btn sm ghost" href="analysis.html">结果追溯分析</a>
         </div>
       </div>

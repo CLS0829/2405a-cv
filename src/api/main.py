@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import csv
 import io
 import json
 import re
@@ -38,6 +39,8 @@ from ..common.paths import (BADCASES_DIR, DATASETS_DIR, DATA_VERSIONS_DIR,
 from ..vision.d02_dataset import overlay_heatmap, resolve_path as d02_resolve_path
 from ..vision.patchcore_d02 import D02Predictor, ModelNotFoundError as D02ModelNotFound
 from ..vision.predict_d03 import D03Predictor, ModelNotFoundError
+from ..vision.predict_d01 import (D01Detector, D01ModelNotFound,
+                                  MODEL_VERSION as D01_MODEL_VERSION)
 from ..schemas.visual_contract import (
     VisualInspectionResponse,
     visual_from_d02,
@@ -443,6 +446,136 @@ def predict_by_path(req: PathPredictRequest):
     except Exception as e:
         logger.exception("路径推理失败")
         raise HTTPException(500, f"推理失败: {repr(e)[:200]}")
+
+
+# --------------------------------------------------------------------------- #
+# 工单03-1 D01 DeepPCB 检测：版本指标 / test 样例 / 上传或选样例真实推理
+# --------------------------------------------------------------------------- #
+_D01_TEST_CSV = dataset_dir("D01") / "splits" / "test.csv"
+_d01_detector: Optional[D01Detector] = None
+
+
+def _get_d01_detector() -> D01Detector:
+    global _d01_detector
+    if _d01_detector is None:
+        with _predictor_lock:
+            if _d01_detector is None:
+                _d01_detector = D01Detector()
+    return _d01_detector
+
+
+def _d01_art_url(rel_path: str) -> str:
+    """CSV 中 datasets/... 相对路径 -> /art/datasets 静态挂载 URL。"""
+    p = str(rel_path).replace("\\", "/").lstrip("./")
+    if p.startswith("datasets/"):
+        p = p[len("datasets/"):]
+    return "/art/datasets/" + p
+
+
+def _read_d01_test_rows() -> list[dict]:
+    if not _D01_TEST_CSV.exists():
+        return []
+    with _D01_TEST_CSV.open("r", encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+@app.get("/api/d01/metrics")
+def d01_metrics():
+    """D01 锁定 test 基线指标（训练后一次性评估落盘的 JSON）。"""
+    f = REPORTS_DIR / "metrics" / "D01_yolov8n_latest.json"
+    if not f.exists():
+        return {"available": False}
+    d = json.loads(f.read_text(encoding="utf-8"))
+    return {
+        "available": True,
+        "created_at": d.get("created_at"),
+        "model_version": d.get("version"),
+        "split": d.get("split"),
+        "test_metrics": d.get("test_metrics"),
+    }
+
+
+@app.get("/api/d01/samples")
+def d01_samples(limit: int = 12):
+    """从锁定 test 集等距抽样若干张，供页面直接点选演示（不使用 train 图）。"""
+    limit = max(1, min(int(limit), 60))
+    rows = _read_d01_test_rows()
+    step = max(1, len(rows) // limit)
+    picked = rows[::step][:limit]
+    return {
+        "total": len(rows),
+        "samples": [
+            {
+                "image_id": r["image_id"],
+                "url": _d01_art_url(r["path"]),
+                "width": int(r.get("width") or 640),
+                "height": int(r.get("height") or 640),
+                "n_boxes": int(r.get("n_boxes") or 0),
+                "class_names": r.get("class_names", ""),
+            }
+            for r in picked
+        ],
+    }
+
+
+def _validate_d01_conf(conf: float) -> None:
+    if not (0.05 <= conf <= 0.95):
+        raise HTTPException(400, "conf 需在 0.05~0.95 之间")
+
+
+def _d01_detect_pil(img: Image.Image, conf: float) -> dict:
+    _validate_d01_conf(conf)
+    detector = _get_d01_detector()
+    with _predictor_lock:
+        return detector.predict_pil(img, conf=conf)
+
+
+@app.post("/api/d01/detect")
+async def d01_detect_upload(conf: float = Form(0.25),
+                            file: UploadFile = File(...)):
+    _validate_d01_conf(conf)
+    raw = await file.read()
+    try:
+        img = Image.open(io.BytesIO(raw))
+        img.load()
+        rgb = img.convert("RGB")
+    except Exception:
+        raise HTTPException(400, "上传内容无法解析为有效图片（损坏或格式不支持）。")
+    try:
+        return _d01_detect_pil(rgb, conf)
+    except D01ModelNotFound as e:
+        raise HTTPException(404, str(e))
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("D01 上传推理失败")
+        raise HTTPException(500, f"D01 推理失败: {repr(e)[:200]}")
+
+
+@app.post("/api/d01/detect/sample")
+def d01_detect_sample(image_id: str = Form(...), conf: float = Form(0.25)):
+    """按 image_id 对锁定 test 集中的图片推理；路径只由服务端 CSV 解析。"""
+    _validate_d01_conf(conf)
+    rows = _read_d01_test_rows()
+    row = next((r for r in rows if r["image_id"] == image_id), None)
+    if row is None:
+        raise HTTPException(404, f"test 集中找不到 image_id={image_id}")
+
+    img_path = (PROJECT_ROOT / row["path"]).resolve()
+    ds_root = dataset_dir("D01").resolve()
+    if ds_root not in img_path.parents or not img_path.exists():
+        raise HTTPException(400, "样例图片路径非法或文件缺失。")
+    try:
+        with Image.open(img_path) as im:
+            rgb = im.convert("RGB")
+        return _d01_detect_pil(rgb, conf)
+    except D01ModelNotFound as e:
+        raise HTTPException(404, str(e))
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.exception("D01 样例推理失败")
+        raise HTTPException(500, f"D01 推理失败: {repr(e)[:200]}")
 
 
 def _lookup_ground_truth(dataset_id: str, case_id: Optional[str], input_path: str):

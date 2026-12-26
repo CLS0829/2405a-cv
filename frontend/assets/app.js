@@ -7,6 +7,7 @@
     { href: "index.html", icon: "▦", label: "MVP 总览" },
     { href: "datasets.html", icon: "▤", label: "数据管理" },
     { href: "inference.html", icon: "◈", label: "模型验证" },
+    { href: "pcb.html", icon: "⊡", label: "PCB 缺陷检测" },
     { href: "analysis.html", icon: "∿", label: "结果分析" },
     { href: "evaluation.html", icon: "▣", label: "评测 / Badcase" },
   ];

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PCB 缺陷检测 · 工业质检工作台</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .sample-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin-top:10px}
+  .sample{border:1px solid #e3e7ee;border-radius:8px;padding:6px;cursor:pointer;background:#fff;transition:.15s}
+  .sample:hover{border-color:#2563eb;box-shadow:0 2px 8px rgba(37,99,235,.12)}
+  .sample.active{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.18)}
+  .sample img{width:100%;height:96px;object-fit:cover;border-radius:5px;display:block;background:#f3f4f6}
+  .sample .cap{font-size:11px;color:#6b7280;margin-top:5px;line-height:1.3;word-break:break-all}
+  .det-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0}
+  .det-chip{border:1px solid #e3e7ee;border-radius:8px;padding:8px 10px;background:#fafbfc}
+  .det-chip .n{font-size:18px;font-weight:700}
+  .det-table td,.det-table th{font-size:12.5px}
+  .conf-bar{height:6px;background:#eef1f5;border-radius:4px;overflow:hidden;min-width:70px}
+  .conf-bar i{display:block;height:100%;background:#2563eb}
+  input[type=range]{width:160px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/app.js"></script>
+<script>
+QC.mountChrome("pcb.html");
+const el = document.getElementById("page-content");
+
+// 仅用于中文对照展示，类别原值以后端/DeepPCB 官方 6 类为准
+const CN = {
+  open: "开路", short: "短路", mousebite: "鼠咬",
+  spur: "毛刺", copper: "杂铜", "pin-hole": "针孔"
+};
+
+let conf = 0.25, busy = false, selectedId = null;
+
+function metricCards(m) {
+  if (!m || !m.available) {
+    return `<div class="notice amber">尚未读取到 D01 锁定 test 指标（需先完成训练与 test 评估）。下方推理仍可在权重存在时使用。</div>`;
+  }
+  const t = m.test_metrics || {};
+  const card = (k, label, val) => `<div class="metric"><div class="k">${label}</div>
+    <div class="v blue">${val}</div><div class="d">锁定 test 500 张 · ${QC.esc(m.model_version||"")}</div></div>`;
+  return `<div class="grid cols-4" style="margin-bottom:14px">
+    ${card("map50","mAP@0.5", QC.pct(t.mAP50 ?? t.map50, 2))}
+    ${card("map","mAP@0.5:0.95", QC.pct(t.mAP50_95 ?? t.mAP5095 ?? t.map5095, 2))}
+    ${card("p","精确率 P", QC.pct(t.precision, 2))}
+    ${card("r","召回率 R", QC.pct(t.recall, 2))}
+  </div>`;
+}
+
+function resultHtml(o) {
+  if (!o) {
+    return `<div class="media-box" style="min-height:320px;display:flex;align-items:center;justify-content:center">
+      <span class="small muted">选择 test 样例或上传 PCB 图片后，这里显示真实检测框</span></div>`;
+  }
+  const rows = (o.detections||[]).slice().sort((a,b)=>b.confidence-a.confidence);
+  const byClass = {};
+  rows.forEach(d=>{ byClass[d.class_name]=(byClass[d.class_name]||0)+1; });
+  const chips = Object.entries(byClass).map(([k,v])=>
+    `<div class="det-chip"><div class="n">${v}</div><div class="small">${QC.esc(k)}${CN[k]?` <span class="muted">${CN[k]}</span>`:""}</div></div>`
+  ).join("");
+
+  return `
+    <div class="flex" style="gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <span class="badge ${o.count ? "red":"green"}">检出 ${o.count} 个框</span>
+      <span class="badge outline">${o.width}×${o.height}</span>
+      <span class="badge outline">耗时 ${o.latency_ms} ms</span>
+      <span class="small muted">conf 阈值 ${o.conf_thr}</span>
+    </div>
+    <div class="media-box"><img src="${o.annotated_data_url}" alt="检测结果" style="width:100%"></div>
+    ${chips ? `<div class="det-grid">${chips}</div>` : `<div class="notice">该阈值下未检出缺陷框。</div>`}
+    ${rows.length ? `<div class="tbl-wrap mt12"><table class="tbl det-table">
+      <thead><tr><th>#</th><th>类别</th><th>置信度</th><th>坐标 (x1,y1,x2,y2)</th></tr></thead>
+      <tbody>${rows.map((d,i)=>`<tr>
+        <td>${i+1}</td>
+        <td><b>${QC.esc(d.class_name)}</b>${CN[d.class_name]?` <span class="small muted">${CN[d.class_name]}</span>`:""}</td>
+        <td><div class="flex" style="gap:8px;align-items:center">
+          <div class="conf-bar"><i style="width:${(d.confidence*100).toFixed(0)}%"></i></div>
+          <span class="mono">${QC.pct(d.confidence,1)}</span></div></td>
+        <td class="mono small">${d.bbox.x1},${d.bbox.y1},${d.bbox.x2},${d.bbox.y2}</td>
+      </tr>`).join("")}</tbody></table></div>` : ""}
+    <div class="small muted mt12">模型：${QC.esc(o.model_version)}；结果为本地 best.pt 对当前图片的真实推理，坐标为 640×640 原图分辨率。</div>`;
+}
+
+function renderSamples(data) {
+  const box = document.getElementById("sample-grid");
+  if (!data || !data.samples || !data.samples.length) {
+    box.innerHTML = `<div class="small muted">未找到 test 划分 CSV（需先运行 scripts/prepare_d01.py）。仍可上传本地图片。</div>`;
+    return;
+  }
+  box.innerHTML = `<div class="small muted" style="grid-column:1/-1">从锁定 test 集等距抽取 ${data.samples.length} / ${data.total} 张，点击即推理：</div>` +
+    data.samples.map(s=>`
+      <div class="sample" data-id="${QC.esc(s.image_id)}" title="${QC.esc(s.image_id)}">
+        <img loading="lazy" src="${QC.esc(s.url)}" alt="${QC.esc(s.image_id)}">
+        <div class="cap">${QC.esc(s.image_id)}<br>GT ${s.n_boxes} 框</div>
+      </div>`).join("");
+  box.querySelectorAll(".sample").forEach(node=>{
+    node.onclick = ()=> detectSample(node.dataset.id, node);
+  });
+}
+
+function setBusy(on, msg) {
+  busy = on;
+  const btn = document.getElementById("btn-upload");
+  if (btn) { btn.disabled = on; btn.textContent = on ? "推理中…" : "开始检测"; }
+  const rv = document.getElementById("result");
+  if (on && rv) rv.innerHTML = `<div class="verdict wait">${QC.esc(msg||"模型推理中…")}</div>`;
+}
+
+function showError(e) {
+  const rv = document.getElementById("result");
+  const tip = e.status === 404
+    ? `模型未就绪：${e.message}`
+    : `推理失败：${e.message}`;
+  if (rv) rv.innerHTML = `<div class="notice red">${QC.esc(tip)}</div>`;
+}
+
+async function callDetect(form) {
+  if (busy) return;
+  setBusy(true);
+  try {
+    const o = await QC.api.upload("/api/d01/detect", form);
+    document.getElementById("result").innerHTML = resultHtml(o);
+  } catch (e) { showError(e); }
+  finally { setBusy(false); }
+}
+
+async function detectUpload() {
+  const f = document.getElementById("file").files[0];
+  if (!f) { document.getElementById("result").innerHTML =
+    `<div class="notice amber">请先选择一张 PCB 图片。</div>`; return; }
+  selectedId = null;
+  document.querySelectorAll(".sample.active").forEach(n=>n.classList.remove("active"));
+  const fd = new FormData();
+  fd.append("file", f); fd.append("conf", String(conf));
+  await callDetect(fd);
+}
+
+async function detectSample(id, node) {
+  if (busy) return;
+  selectedId = id;
+  document.querySelectorAll(".sample.active").forEach(n=>n.classList.remove("active"));
+  if (node) node.classList.add("active");
+  const fd = new FormData();
+  fd.append("image_id", id); fd.append("conf", String(conf));
+  setBusy(true, `正在对 test 样例 ${id} 推理…`);
+  try {
+    const o = await QC.api.upload("/api/d01/detect/sample", fd);
+    document.getElementById("result").innerHTML = resultHtml(o);
+  } catch (e) { showError(e); }
+  finally { setBusy(false); }
+}
+
+async function main() {
+  el.innerHTML = `<div class="empty">加载中…</div>`;
+  const [metrics, samples] = await Promise.all([
+    QC.api.get("/api/d01/metrics").catch(()=>({available:false})),
+    QC.api.get("/api/d01/samples?limit=12").catch(()=>({samples:[]})),
+  ]);
+
+  el.innerHTML = `
+    <div class="page-title">D01 DeepPCB · PCB 缺陷检测演示</div>
+    <div class="page-desc">YOLOv8n 真实权重在线推理：可上传自己的 PCB 图片，或直接点选锁定 test 集样例查看检测框、类别、置信度与坐标。阈值可实时调整；本页不使用任何模拟框。</div>
+    <div id="metrics">${metricCards(metrics)}</div>
+
+    <div class="grid cols-2">
+      <div class="card mb0">
+        <h3>输入</h3>
+        <div class="toolbar" style="flex-wrap:wrap;gap:12px">
+          <input type="file" id="file" accept="image/*">
+          <label class="small">置信阈值
+            <input type="range" id="conf" min="0.05" max="0.95" step="0.05" value="0.25">
+            <b id="conf-val">0.25</b>
+          </label>
+          <button class="btn" id="btn-upload">开始检测</button>
+        </div>
+        <div class="small muted">上传走 POST /api/d01/detect；点样例走 /api/d01/detect/sample。</div>
+        <h3 class="mt16">test 样例</h3>
+        <div class="sample-grid" id="sample-grid"><div class="small muted">加载中…</div></div>
+      </div>
+
+      <div class="card mb0">
+        <h3>检测结果</h3>
+        <div id="result">${resultHtml(null)}</div>
+      </div>
+    </div>
+
+    <div class="footer-decl">检测类别为 DeepPCB 官方 6 类：open / short / mousebite / spur / copper / pin-hole。指标以锁定 test 500 张一次性评估为准；固定 conf=0.25 的尺寸分组召回与误检分析见 docs/工单03-1/D01_检测基线与尺寸分析.md。</div>
+  `;
+
+  document.getElementById("conf").oninput = (e)=>{
+    conf = Number(e.target.value);
+    document.getElementById("conf-val").textContent = conf.toFixed(2);
+  };
+  document.getElementById("btn-upload").onclick = detectUpload;
+  renderSamples(samples);
+
+  // 支持 pcb.html?sample=<image_id> 打开即自动推理，便于分享具体样例链接
+  const autoId = new URLSearchParams(location.search).get("sample");
+  if (autoId) {
+    const node = document.querySelector(`.sample[data-id="${autoId}"]`);
+    detectSample(autoId, node);
+  }
+}
+
+main().catch(e=>{
+  el.innerHTML = `<div class="notice red">页面初始化失败：${QC.esc(e.message)}。请确认后端已在 127.0.0.1:8000 运行。</div>`;
+});
+</script>
+</body>
+</html>
