@@ -1,0 +1,90 @@
+{
+  "model_version": "audio_ae_v1.0",
+  "threshold": 0.33535563528537754,
+  "threshold_note": "固定为干净正常验证集99分位, 未在噪声集重调",
+  "data": "D04 source_test",
+  "n_per_condition": 600,
+  "synthetic_not_real": true,
+  "conditions": [
+    {
+      "n": 600,
+      "n_anomaly": 300,
+      "threshold": 0.33535563528537754,
+      "auroc": 0.5679111111111111,
+      "auprc": 0.5988732796110505,
+      "precision_anomaly": 1.0,
+      "recall_anomaly": 0.0033333333333333335,
+      "f1": 0.006644518272425249,
+      "normal_false_positive_rate": 0.0,
+      "accuracy": 0.5016666666666667,
+      "confusion_matrix": {
+        "tn": 300,
+        "fp": 0,
+        "fn": 299,
+        "tp": 1
+      },
+      "condition": "clean",
+      "augmentation": "clean"
+    },
+    {
+      "n": 600,
+      "n_anomaly": 300,
+      "threshold": 0.33535563528537754,
+      "auroc": 0.5563555555555556,
+      "auprc": 0.5975701027076825,
+      "precision_anomaly": 1.0,
+      "recall_anomaly": 0.0033333333333333335,
+      "f1": 0.006644518272425249,
+      "normal_false_positive_rate": 0.0,
+      "accuracy": 0.5016666666666667,
+      "confusion_matrix": {
+        "tn": 300,
+        "fp": 0,
+        "fn": 299,
+        "tp": 1
+      },
+      "condition": "10dB",
+      "augmentation": "synthetic_gaussian_10dB"
+    },
+    {
+      "n": 600,
+      "n_anomaly": 300,
+      "threshold": 0.33535563528537754,
+      "auroc": 0.5522,
+      "auprc": 0.5730036769745211,
+      "precision_anomaly": 0.0,
+      "recall_anomaly": 0.0,
+      "f1": 0.0,
+      "normal_false_positive_rate": 0.0,
+      "accuracy": 0.5,
+      "confusion_matrix": {
+        "tn": 300,
+        "fp": 0,
+        "fn": 300,
+        "tp": 0
+      },
+      "condition": "0dB",
+      "augmentation": "synthetic_gaussian_0dB"
+    },
+    {
+      "n": 600,
+      "n_anomaly": 300,
+      "threshold": 0.33535563528537754,
+      "auroc": 0.5502222222222222,
+      "auprc": 0.5631995416819722,
+      "precision_anomaly": 0.0,
+      "recall_anomaly": 0.0,
+      "f1": 0.0,
+      "normal_false_positive_rate": 0.0,
+      "accuracy": 0.5,
+      "confusion_matrix": {
+        "tn": 300,
+        "fp": 0,
+        "fn": 300,
+        "tp": 0
+      },
+      "condition": "-5dB",
+      "augmentation": "synthetic_gaussian_-5dB"
+    }
+  ]
+}
