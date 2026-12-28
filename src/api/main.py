@@ -29,6 +29,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
+from pydantic import BaseModel
 
 from ..common import db
 from ..common.config import load_config, resolve_project_path
@@ -36,6 +37,15 @@ from ..common.logging_utils import get_logger
 from ..common.paths import (BADCASES_DIR, DATASETS_DIR, DATA_VERSIONS_DIR,
                             EXPERIMENTS_DIR, FRONTEND_DIR, GOLDEN_DIR,
                             REPORTS_DIR, PROJECT_ROOT, dataset_dir, ensure_dir)
+from ..evaluation.d01_fp_review import (
+    VERDICTS as D01_FP_VERDICTS,
+    ReviewStore as D01FPReviewStore,
+    ReviewValidationError as D01ReviewValidationError,
+    aggregate_images as aggregate_d01_fp_images,
+    boxes_of_image as boxes_of_d01_image,
+    load_boxes as load_d01_template_boxes,
+    valid_image_id as valid_d01_image_id,
+)
 from ..vision.d02_dataset import overlay_heatmap, resolve_path as d02_resolve_path
 from ..vision.patchcore_d02 import D02Predictor, ModelNotFoundError as D02ModelNotFound
 from ..vision.predict_d03 import D03Predictor, ModelNotFoundError
@@ -600,6 +610,134 @@ def d01_detect_sample(image_id: str = Form(...), conf: float = Form(0.25)):
     except Exception as e:
         logger.exception("D01 样例推理失败")
         raise HTTPException(500, f"D01 推理失败: {repr(e)[:200]}")
+
+
+# --------------------------------------------------------------------------- #
+# 工单03-1 D01 误检模板差分：人工复核网页 API
+# 只读取模板差分产物并持久化“真人”判定；启发式分数不自动改标签/不触发重训。
+# --------------------------------------------------------------------------- #
+_D01_FP_ANALYSIS = REPORTS_DIR / "analysis" / "d01_template_diff_latest.json"
+_D01_FP_REVIEWS = REPORTS_DIR / "analysis" / "d01_fp_reviews.json"
+_D01_FP_FIG_DIR = REPORTS_DIR / "figures" / "d01_template_diff"
+_D01_TEMPLATE_PRED_DIR = EXPERIMENTS_DIR / "predictions" / "d01"
+
+
+class D01FPReviewIn(BaseModel):
+    verdict: str
+    note: str = ""
+    reviewer: str = "人工复核"
+
+
+def _d01_fp_resolve_csv(analysis: dict) -> Optional[Path]:
+    """优先用汇总 JSON 记录的 CSV；失效时回退到预测目录下最新批次。"""
+    raw = analysis.get("csv")
+    if raw and Path(raw).exists():
+        return Path(raw)
+    files = sorted(_D01_TEMPLATE_PRED_DIR.glob("template_diff_*.csv"))
+    return files[-1] if files else None
+
+
+def _d01_fp_fig_url(image_id: str) -> Optional[str]:
+    fig = _D01_FP_FIG_DIR / f"{image_id}_diff.jpg"
+    if not fig.exists():
+        return None
+    return f"/art/reports/figures/d01_template_diff/{image_id}_diff.jpg"
+
+
+def _d01_fp_load_batch() -> tuple[dict, Path, list[dict]]:
+    if not _D01_FP_ANALYSIS.exists():
+        raise FileNotFoundError("尚未生成模板差分汇总 JSON")
+    analysis = json.loads(_D01_FP_ANALYSIS.read_text(encoding="utf-8"))
+    csv_path = _d01_fp_resolve_csv(analysis)
+    if csv_path is None or not csv_path.exists():
+        raise FileNotFoundError("模板差分逐框 CSV 缺失")
+    boxes = load_d01_template_boxes(csv_path)
+    return analysis, csv_path, boxes
+
+
+def _d01_fp_overview_dict() -> dict:
+    try:
+        analysis, csv_path, boxes = _d01_fp_load_batch()
+    except FileNotFoundError as e:
+        return {"available": False, "message": str(e)}
+
+    images_map = aggregate_d01_fp_images(boxes)
+    reviews = D01FPReviewStore(_D01_FP_REVIEWS).load()["reviews"]
+    items: list[dict] = []
+    for image_id, summary in images_map.items():
+        summary["image_id"] = image_id
+        summary["fig_url"] = _d01_fp_fig_url(image_id)
+        summary["review"] = reviews.get(image_id)
+        items.append(summary)
+    # FP 框多的图优先复核
+    items.sort(key=lambda x: (-x["counts"]["fp"], x["image_id"]))
+
+    return {
+        "available": True,
+        "verdicts": D01_FP_VERDICTS,
+        "batch": {
+            "created_at": analysis.get("created_at"),
+            "conf": analysis.get("conf"),
+            "iou": analysis.get("iou"),
+            "n_images": analysis.get("n_images"),
+            "note": analysis.get("note"),
+            "groups": analysis.get("groups"),
+            "csv_name": csv_path.name,
+        },
+        "images": items,
+        "progress": D01FPReviewStore(_D01_FP_REVIEWS).progress(list(images_map)),
+    }
+
+
+@app.get("/api/d01/fp-review")
+def d01_fp_review_overview():
+    """复核批次总览：逐图计数/中位数/Top FP/已有结论 + 进度。"""
+    return _d01_fp_overview_dict()
+
+
+@app.get("/api/d01/fp-review/{image_id}")
+def d01_fp_review_detail(image_id: str):
+    if not valid_d01_image_id(image_id):
+        raise HTTPException(400, "非法 image_id")
+    try:
+        _, _, boxes = _d01_fp_load_batch()
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+    rows = boxes_of_d01_image(boxes, image_id)
+    if not rows:
+        raise HTTPException(404, f"当前差分批次中没有该图: {image_id}")
+    summary = aggregate_d01_fp_images(rows).get(image_id)
+    return {
+        "image_id": image_id,
+        "fig_url": _d01_fp_fig_url(image_id),
+        "summary": summary,
+        "boxes": rows,
+        "review": D01FPReviewStore(_D01_FP_REVIEWS).get(image_id),
+        "verdicts": D01_FP_VERDICTS,
+    }
+
+
+@app.put("/api/d01/fp-review/{image_id}")
+def d01_fp_review_save(image_id: str, body: D01FPReviewIn):
+    """保存真人复核结论（只写复核 JSON，不改标签、不触发训练）。"""
+    if not valid_d01_image_id(image_id):
+        raise HTTPException(400, "非法 image_id")
+    overview = _d01_fp_overview_dict()
+    if not overview.get("available"):
+        raise HTTPException(409, overview.get("message", "差分批次不可用"))
+    if image_id not in {x["image_id"] for x in overview["images"]}:
+        raise HTTPException(404, f"当前差分批次中没有该图: {image_id}")
+    try:
+        record = D01FPReviewStore(_D01_FP_REVIEWS).upsert(
+            image_id,
+            body.verdict,
+            body.note,
+            body.reviewer,
+            batch_created_at=overview["batch"].get("created_at"),
+        )
+    except D01ReviewValidationError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True, "image_id": image_id, "review": record}
 
 
 def _lookup_ground_truth(dataset_id: str, case_id: Optional[str], input_path: str):

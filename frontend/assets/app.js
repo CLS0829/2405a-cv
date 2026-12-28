@@ -8,6 +8,7 @@
     { href: "datasets.html", icon: "▤", label: "数据管理" },
     { href: "inference.html", icon: "◈", label: "模型验证" },
     { href: "pcb.html", icon: "⊡", label: "PCB 缺陷检测" },
+    { href: "review.html", icon: "⌕", label: "误检人工复核" },
     { href: "analysis.html", icon: "∿", label: "结果分析" },
     { href: "evaluation.html", icon: "▣", label: "评测 / Badcase" },
   ];
@@ -52,6 +53,7 @@
   const api = {
     get: (u) => request("GET", u),
     post: (u, b) => request("POST", u, b || {}),
+    put: (u, b) => request("PUT", u, b || {}),
     upload: (u, form) => request("POST", u, form, true),
   };
 

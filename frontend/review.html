@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D01 误检人工复核 · 工业质检工作台</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .rv-layout{display:grid;grid-template-columns:330px 1fr;gap:14px;align-items:start}
+  @media(max-width:1100px){.rv-layout{grid-template-columns:1fr}}
+  .rv-panel{background:#fff;border:1px solid #e3e7ee;border-radius:10px;padding:14px}
+  .rv-panel h3{margin:0 0 10px;font-size:15px}
+  .rv-sub{font-size:12px;color:#6b7280;line-height:1.6}
+  .rv-prog{height:8px;background:#eef1f5;border-radius:5px;overflow:hidden;margin:8px 0}
+  .rv-prog i{display:block;height:100%;background:#2563eb}
+  .rv-list{display:flex;flex-direction:column;gap:8px;max-height:72vh;overflow:auto;padding-right:2px}
+  .rv-item{border:1px solid #e3e7ee;border-radius:8px;padding:8px;cursor:pointer;background:#fafbfc;transition:.15s}
+  .rv-item:hover{border-color:#2563eb}
+  .rv-item.active{border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.16);background:#fff}
+  .rv-item img{width:100%;height:120px;object-fit:cover;border-radius:6px;background:#f3f4f6;display:block}
+  .rv-item .row1{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12.5px;font-weight:600}
+  .rv-item .meta{font-size:11.5px;color:#6b7280;margin-top:3px}
+  .rv-detail-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:14px}
+  @media(max-width:1280px){.rv-detail-grid{grid-template-columns:1fr}}
+  .rv-fig{width:100%;border:1px solid #e3e7ee;border-radius:8px;background:#111;display:block;cursor:zoom-in}
+  .rv-kinds{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .rv-kpi{border:1px solid #e3e7ee;border-radius:8px;padding:8px 10px;background:#fafbfc;min-width:86px}
+  .rv-kpi .n{font-size:18px;font-weight:700}
+  .rv-kpi .l{font-size:11.5px;color:#6b7280}
+  .rv-verdicts{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+  .rv-opt{display:flex;gap:9px;align-items:flex-start;border:1px solid #e3e7ee;border-radius:8px;padding:9px 10px;cursor:pointer}
+  .rv-opt:hover{border-color:#93b4f5}
+  .rv-opt.sel{border-color:#2563eb;background:#f0f5ff}
+  .rv-opt input{margin-top:3px}
+  .rv-opt .t{font-size:13px;font-weight:600}
+  .rv-opt .d{font-size:11.5px;color:#6b7280;line-height:1.5;margin-top:2px}
+  textarea{width:100%;min-height:74px;border:1px solid #d6dbe4;border-radius:8px;padding:8px;font-size:13px;resize:vertical;box-sizing:border-box;font-family:inherit}
+  textarea:focus,input[type=text]:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.14)}
+  input[type=text]{border:1px solid #d6dbe4;border-radius:8px;padding:7px 9px;font-size:13px;width:100%;box-sizing:border-box}
+  .rv-btn{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:13.5px;font-weight:600;cursor:pointer}
+  .rv-btn:disabled{background:#9db8ef;cursor:not-allowed}
+  .rv-btn.ghost{background:#fff;color:#2563eb;border:1px solid #2563eb}
+  .rv-table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  .rv-table th,.rv-table td{border-bottom:1px solid #eef1f5;padding:6px 7px;text-align:left;white-space:nowrap}
+  .rv-table th{color:#6b7280;font-weight:600;background:#fafbfc;position:sticky;top:0}
+  .rv-table tr.kind-fp{background:#fff7f7}
+  .rv-table-wrap{max-height:340px;overflow:auto;border:1px solid #eef1f5;border-radius:8px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700}
+  .tag-fp{background:#fee2e2;color:#b91c1c}
+  .tag-tp{background:#dcfce7;color:#15803d}
+  .tag-gt{background:#dbeafe;color:#1d4ed8}
+  .tag-model_false_positive{background:#fef3c7;color:#92400e}
+  .tag-label_or_gt_issue{background:#fce7f3;color:#a21caf}
+  .tag-uncertain{background:#e5e7eb;color:#374151}
+  .rv-saved{color:#15803d;font-size:12.5px;margin-left:10px}
+  .rv-err{color:#b91c1c;font-size:12.5px;margin-top:8px}
+  .rv-navbtns{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/app.js"></script>
+<script>
+QC.mountChrome("review.html");
+const el = document.getElementById("page-content");
+
+const CN = {
+  open: "开路", short: "短路", mousebite: "鼠咬",
+  spur: "毛刺", copper: "杂铜", "pin-hole": "针孔"
+};
+const KIND_CN = { fp: "误检FP", tp: "命中TP", gt: "真值GT" };
+const VERDICT_CN = {
+  model_false_positive: "模型误报",
+  label_or_gt_issue: "标注/漏标疑问",
+  uncertain: "存疑"
+};
+const VERDICT_HINT = {
+  model_false_positive: "预测框对应规则排列的过孔/焊盘等正常结构，倾向模型把正常结构误判成缺陷。",
+  label_or_gt_issue: "疑似原始标注口径不一致或存在漏标，需按 DeepPCB 官方标注规则人工复核，不自动改标。",
+  uncertain: "信息不足或判断不一致，需讨论或二次确认。"
+};
+
+let state = { data: null, currentId: null, detail: null, dirty: false, saving: false };
+
+function f1(x){ return x==null ? "—" : Number(x).toFixed(1); }
+function f3(x){ return x==null ? "—" : Number(x).toFixed(3); }
+function clsCn(c){ return CN[c] ? CN[c] + " " + c : c; }
+
+function verdictTag(v){
+  if(!v) return '<span class="tag" style="background:#f3f4f6;color:#6b7280">未复核</span>';
+  return `<span class="tag tag-${QC.esc(v)}">${QC.esc(VERDICT_CN[v]||v)}</span>`;
+}
+
+function progressHtml(p){
+  const pct = p.total ? Math.round(100*p.reviewed/p.total) : 0;
+  const b = p.by_verdict || {};
+  return `<div class="rv-sub">
+    已复核 <b>${p.reviewed}</b> / ${p.total} 张（${pct}%）
+    · 模型误报 ${b.model_false_positive||0}
+    · 标注疑问 ${b.label_or_gt_issue||0}
+    · 存疑 ${b.uncertain||0}
+  </div>
+  <div class="rv-prog"><i style="width:${pct}%"></i></div>`;
+}
+
+function listHtml(){
+  const imgs = state.data.images || [];
+  return `<div class="rv-list">` + imgs.map((s,i)=>{
+    const c=s.counts, pm=s.persistence_median||{};
+    const active = s.image_id===state.currentId ? "active":"";
+    const thumb = s.fig_url
+      ? `<img src="${QC.esc(s.fig_url)}" alt="${QC.esc(s.image_id)}" loading="lazy">`
+      : `<div style="height:120px;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:12px">无三联图</div>`;
+    return `<div class="rv-item ${active}" data-id="${QC.esc(s.image_id)}">
+      ${thumb}
+      <div class="row1"><span>${QC.esc(s.image_id)}</span>${verdictTag(s.review&&s.review.verdict)}</div>
+      <div class="meta">FP ${c.fp} · TP ${c.tp} · GT ${c.gt}
+        · FP persistence 中位 ${f3(pm.fp)}</div>
+    </div>`;
+  }).join("") + `</div>`;
+}
+
+function boxRows(boxes){
+  return boxes.map(b=>`<tr class="kind-${QC.esc(b.kind)}">
+    <td><span class="tag tag-${QC.esc(b.kind)}">${KIND_CN[b.kind]||b.kind}</span></td>
+    <td>${QC.esc(clsCn(b.class_name))}</td>
+    <td>${f3(b.score)}</td>
+    <td><b>${f3(b.persistence_score)}</b></td>
+    <td>${f3(b.xor_ratio)}</td>
+    <td>${f3(b.gray_corr)}</td>
+    <td>${f1(b.x1)},${f1(b.y1)}<br>${f1(b.x2)},${f1(b.y2)}</td>
+  </tr>`).join("");
+}
+
+function detailHtml(d){
+  const s=d.summary||{counts:{},persistence_median:{},xor_median:{},fp_by_class:{}};
+  const c=s.counts, pm=s.persistence_median||{};
+  const rv=d.review||{};
+  const verdicts=state.data.verdicts||{};
+  const idx=state.data.images.findIndex(x=>x.image_id===d.image_id);
+  const total=state.data.images.length;
+
+  const opts=Object.keys(VERDICT_CN).map((code)=>`
+    <label class="rv-opt ${rv.verdict===code?"sel":""}" data-code="${QC.esc(code)}">
+      <input type="radio" name="verdict" value="${QC.esc(code)}" ${rv.verdict===code?"checked":""}>
+      <span><span class="t">${QC.esc(VERDICT_CN[code])}</span>
+      <span class="d">${QC.esc(VERDICT_HINT[code]||"")}</span></span>
+    </label>`).join("");
+
+  const fpCls=Object.entries(s.fp_by_class||{})
+    .map(([k,v])=>`${QC.esc(clsCn(k))} ×${v}`).join("、") || "—";
+
+  return `
+  <div class="rv-navbtns">
+    <button class="rv-btn ghost" id="prevBtn" ${idx<=0?"disabled":""}>← 上一张</button>
+    <span class="rv-sub" style="align-self:center">${idx+1} / ${total}</span>
+    <button class="rv-btn ghost" id="nextBtn" ${idx>=total-1?"disabled":""}>下一张 →</button>
+  </div>
+  <div class="rv-detail-grid">
+    <div>
+      ${d.fig_url
+        ? `<a href="${QC.esc(d.fig_url)}" target="_blank"><img class="rv-fig" src="${QC.esc(d.fig_url)}" alt="模板差分三联图"></a>
+           <div class="rv-sub" style="margin-top:6px">三联图：待测图 / 无缺陷模板 / 差异热图（点击看大图）。红框为预测，框颜色与逐框表一致。</div>`
+        : `<div class="rv-panel rv-sub">该图缺少差分三联图（reports/figures/d01_template_diff/）。</div>`}
+      <div class="rv-kinds">
+        <div class="rv-kpi"><div class="n" style="color:#b91c1c">${c.fp??0}</div><div class="l">误检框 FP</div></div>
+        <div class="rv-kpi"><div class="n" style="color:#15803d">${c.tp??0}</div><div class="l">命中 TP</div></div>
+        <div class="rv-kpi"><div class="n" style="color:#1d4ed8">${c.gt??0}</div><div class="l">真值 GT</div></div>
+        <div class="rv-kpi"><div class="n">${f3(pm.fp)}</div><div class="l">FP persistence 中位</div></div>
+        <div class="rv-kpi"><div class="n">${f3(pm.tp)}</div><div class="l">TP persistence 中位</div></div>
+      </div>
+      <div class="rv-sub">FP 类别分布：${fpCls}</div>
+      <div class="rv-table-wrap">
+        <table class="rv-table">
+          <thead><tr><th>类型</th><th>类别</th><th>置信度</th><th>persistence</th><th>xor</th><th>灰度相关</th><th>像素框</th></tr></thead>
+          <tbody>${boxRows(d.boxes||[])}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="rv-panel">
+      <h3>人工判定 ${verdictTag(rv.verdict)}</h3>
+      <div class="rv-sub" style="margin-bottom:6px">
+        结论只保存到 <code>reports/analysis/d01_fp_reviews.json</code>，
+        <b>不会自动改标签、不会触发重训</b>；最终以 DeepPCB 官方标注规则人工复核为准。
+      </div>
+      <div class="rv-verdicts" id="verdictBox">${opts}</div>
+      <label class="rv-sub">复核备注（看到的现象 / 依据）</label>
+      <textarea id="noteInput" placeholder="例如：该位置为规则排列的过孔/焊盘，待测图与模板几乎无差异，倾向模型把正常结构误报为 pin-hole……">${QC.esc(rv.note||"")}</textarea>
+      <div style="height:8px"></div>
+      <label class="rv-sub">复核人</label>
+      <input type="text" id="reviewerInput" value="${QC.esc(rv.reviewer||"曹力升")}" maxlength="64">
+      <div style="margin-top:12px;display:flex;align-items:center">
+        <button class="rv-btn" id="saveBtn">保存本图结论</button>
+        <span class="rv-saved" id="savedMsg"></span>
+      </div>
+      <div class="rv-err" id="errMsg"></div>
+      ${rv.updated_at?`<div class="rv-sub" style="margin-top:10px">最近保存：${QC.esc(rv.updated_at)}${rv.created_at&&rv.created_at!==rv.updated_at?`（首次 ${QC.esc(rv.created_at)}）`:""}</div>`:""}
+    </div>
+  </div>`;
+}
+
+function bindDetail(){
+  const d=state.detail; if(!d) return;
+  state.dirty=false;
+  const markDirty=()=>{state.dirty=true;};
+  document.querySelectorAll('input[name=verdict]').forEach(r=>{
+    r.addEventListener("change",()=>{
+      document.querySelectorAll(".rv-opt").forEach(o=>o.classList.remove("sel"));
+      r.closest(".rv-opt").classList.add("sel");
+      markDirty();
+    });
+  });
+  document.getElementById("noteInput").addEventListener("input",markDirty);
+  document.getElementById("reviewerInput").addEventListener("input",markDirty);
+
+  const go=(delta)=>{
+    const i=state.data.images.findIndex(x=>x.image_id===state.currentId);
+    const j=i+delta;
+    if(j>=0 && j<state.data.images.length) select(state.data.images[j].image_id);
+  };
+  document.getElementById("prevBtn").addEventListener("click",()=>go(-1));
+  document.getElementById("nextBtn").addEventListener("click",()=>go(1));
+  document.getElementById("saveBtn").addEventListener("click",saveReview);
+}
+
+async function saveReview(){
+  if(state.saving || !state.detail) return;
+  const id=state.currentId;
+  const verdict=(document.querySelector('input[name=verdict]:checked')||{}).value;
+  const note=document.getElementById("noteInput").value;
+  const reviewer=document.getElementById("reviewerInput").value;
+  const err=document.getElementById("errMsg"), msg=document.getElementById("savedMsg");
+  err.textContent=""; msg.textContent="";
+  if(!verdict){ err.textContent="请先选择一个判定。"; return; }
+  state.saving=true;
+  const btn=document.getElementById("saveBtn"); btn.disabled=true; btn.textContent="保存中…";
+  try{
+    const r=await QC.api.put(`/api/d01/fp-review/${encodeURIComponent(id)}`,
+      {verdict,note,reviewer});
+    // 同步列表与进度，不整页重绘（保留备注焦点）
+    const item=state.data.images.find(x=>x.image_id===id);
+    if(item) item.review=r.review;
+    state.data.progress=await QC.api.get("/api/d01/fp-review").then(o=>o.progress);
+    state.detail.review=r.review;
+    state.dirty=false;
+    renderSide();
+    msg.textContent="✓ 已保存 "+r.review.updated_at;
+  }catch(e){
+    err.textContent="保存失败："+(e.message||e);
+  }finally{
+    state.saving=false; btn.disabled=false; btn.textContent="保存本图结论";
+  }
+}
+
+function renderSide(){
+  document.getElementById("progBox").innerHTML=progressHtml(state.data.progress);
+  document.getElementById("listBox").innerHTML=listHtml();
+  document.querySelectorAll(".rv-item").forEach(it=>{
+    it.addEventListener("click",()=>select(it.dataset.id));
+  });
+}
+
+async function select(id){
+  if(state.dirty && !confirm("当前图的判定还没保存，确定切换并放弃未保存内容吗？")) return;
+  state.currentId=id; state.detail=null; state.dirty=false;
+  renderSide();
+  const dc=document.getElementById("detailBox");
+  dc.innerHTML='<div class="rv-panel rv-sub">加载详情…</div>';
+  try{
+    state.detail=await QC.api.get(`/api/d01/fp-review/${encodeURIComponent(id)}`);
+    if(state.currentId!==id) return; // 切换期间防串图
+    dc.innerHTML=detailHtml(state.detail);
+    bindDetail();
+  }catch(e){
+    dc.innerHTML=`<div class="rv-panel rv-err">详情加载失败：${QC.esc(e.message||e)}</div>`;
+  }
+}
+
+function render(){
+  const d=state.data;
+  if(!d.available){
+    el.innerHTML=`<div class="notice amber">
+      <b>暂无可复核的模板差分批次。</b><br>${QC.esc(d.message||"")}<br>
+      <span class="rv-sub">在项目根运行
+      <code>D:\\Miniconda3\\envs\\yolo\\python.exe scripts\\analyze_d01_template_fp.py</code>
+      生成批次后刷新本页。</span></div>`;
+    return;
+  }
+  const b=d.batch||{};
+  const g=b.groups||{};
+  el.innerHTML=`
+    <div class="notice amber" style="margin-bottom:12px">
+      <b>使用边界：</b>persistence / 差异指标只是<b>启发式排序线索</b>，不能自动给模型定罪或修改标签；
+      当前批次仅 ${b.n_images??"—"} 张案例样本。请对照三联图与 DeepPCB 标注规则做人工判定，
+      “标注/漏标疑问”需后续按官方规则复核，本页结论不代表自动改标。
+    </div>
+    <div class="rv-panel" style="margin-bottom:12px">
+      <h3>D01 模板差分误检复核
+        <span class="rv-sub">批次 ${QC.esc((b.created_at||"").replace("T"," "))}
+        · conf=${b.conf} · 匹配IoU=${b.iou} · ${QC.esc(b.csv_name||"")}</span></h3>
+      <div id="progBox">${progressHtml(d.progress)}</div>
+      <div class="rv-sub">
+        全批次中位数 —— FP xor ${f3((g.fp||{}).xor_ratio_median)} /
+        灰度相关 ${f3((g.fp||{}).gray_corr_median)} /
+        persistence ${f3((g.fp||{}).persistence_median)}；
+        TP persistence ${f3((g.tp||{}).persistence_median)}，
+        GT persistence ${f3((g.gt||{}).persistence_median)}。
+        ${QC.esc(b.note||"")}
+      </div>
+    </div>
+    <div class="rv-layout">
+      <div class="rv-panel"><h3>图片列表（FP 多的优先）</h3><div id="listBox">${listHtml()}</div></div>
+      <div id="detailBox"><div class="rv-panel rv-sub">请选择左侧图片。</div></div>
+    </div>`;
+  renderSide();
+  if(!state.currentId && d.images.length) state.currentId=d.images[0].image_id;
+  if(state.currentId) select(state.currentId);
+}
+
+(async function init(){
+  try{
+    state.data=await QC.api.get("/api/d01/fp-review");
+    render();
+  }catch(e){
+    el.innerHTML=`<div class="notice red">复核数据加载失败：${QC.esc(e.message||e)}</div>`;
+  }
+})();
+</script>
+</body>
+</html>
