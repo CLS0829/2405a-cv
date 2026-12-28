@@ -495,6 +495,29 @@ def d01_metrics():
     }
 
 
+@app.get("/api/d01/experiments/e4")
+def d01_e4_experiment():
+    """E4 分辨率增强（640→960）离线对照指标。
+
+    仅用于页面展示实验结论；在线检测仍使用 D01_yolov8n_latest.json 指向的
+    640 基线权重，本接口不切换默认模型。
+    """
+    f = REPORTS_DIR / "metrics" / "D01_yolov8n_e4_960_latest.json"
+    if not f.exists():
+        return {"available": False}
+    d = json.loads(f.read_text(encoding="utf-8"))
+    return {
+        "available": True,
+        "version": d.get("version"),
+        "created_at": d.get("created_at"),
+        "evaluated_at": d.get("evaluated_at"),
+        "eval_only": d.get("eval_only", False),
+        "train_args": d.get("train_args"),
+        "note": d.get("note"),
+        "test_metrics": d.get("test_metrics"),
+    }
+
+
 @app.get("/api/d01/samples")
 def d01_samples(limit: int = 12):
     """从锁定 test 集等距抽样若干张，供页面直接点选演示（不使用 train 图）。"""

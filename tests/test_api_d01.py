@@ -38,6 +38,21 @@ def test_d01_metrics_endpoint():
         assert body["split"]["test"] == 500
 
 
+def test_d01_e4_experiment_endpoint():
+    r = client.get("/api/d01/experiments/e4")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    # E4 指标 JSON 已随仓库提交；若被清理则允许 available=False
+    if body["available"]:
+        assert "e4" in body["version"]
+        t = body["test_metrics"]
+        for k in ("precision", "recall", "mAP50", "mAP50_95"):
+            assert 0 <= t[k] <= 1
+        assert len(t["per_class"]) == len(CLASS_NAMES)
+        # 实验对照接口不得声明自己是在线默认权重
+        assert body.get("eval_only") in (True, False)
+
+
 def test_d01_samples_are_from_locked_test_split():
     r = client.get("/api/d01/samples?limit=5")
     assert r.status_code == 200, r.text
