@@ -9,6 +9,7 @@
     { href: "inference.html", icon: "◈", label: "模型验证" },
     { href: "pcb.html", icon: "⊡", label: "PCB 缺陷检测" },
     { href: "review.html", icon: "⌕", label: "误检人工复核" },
+    { href: "fusion.html", icon: "⊕", label: "多模态融合" },
     { href: "analysis.html", icon: "∿", label: "结果分析" },
     { href: "evaluation.html", icon: "▣", label: "评测 / Badcase" },
   ];

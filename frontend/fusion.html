@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>多模态融合判定 · 工业质检工作台</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .fu-warn{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:10px;
+           padding:10px 14px;font-size:12.5px;line-height:1.7;margin-bottom:14px}
+  .fu-grid{display:grid;grid-template-columns:250px minmax(360px,1fr) minmax(380px,1.1fr);gap:14px;align-items:start}
+  @media(max-width:1280px){.fu-grid{grid-template-columns:1fr}}
+  .fu-panel{background:#fff;border:1px solid #e3e7ee;border-radius:10px;padding:14px}
+  .fu-panel h3{margin:0 0 10px;font-size:15px}
+  .fu-sub{font-size:12px;color:#6b7280;line-height:1.6;margin-bottom:10px}
+  .fu-scenes{display:flex;flex-direction:column;gap:7px}
+  .fu-scene{text-align:left;border:1px solid #e3e7ee;background:#fafbfc;border-radius:8px;
+            padding:8px 10px;cursor:pointer;font-size:12.5px;line-height:1.4}
+  .fu-scene:hover{border-color:#2563eb;background:#f0f5ff}
+  .fu-scene b{display:block;font-size:12.5px}
+  .fu-scene span{color:#6b7280;font-size:11.5px}
+  .fu-actions{display:flex;gap:8px;align-items:center;margin:10px 0}
+  .fu-btn{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:9px 18px;
+          font-size:13.5px;font-weight:600;cursor:pointer}
+  .fu-btn:disabled{background:#9db8ef;cursor:not-allowed}
+  .fu-btn.ghost{background:#fff;color:#2563eb;border:1px solid #2563eb}
+  textarea{width:100%;min-height:430px;border:1px solid #d6dbe4;border-radius:8px;padding:10px;
+           font-size:12px;font-family:ui-monospace,Consolas,monospace;resize:vertical;box-sizing:border-box}
+  .fu-verdict{border-radius:10px;padding:16px;color:#fff;margin-bottom:12px}
+  .fu-verdict.OK{background:linear-gradient(135deg,#16a34a,#15803d)}
+  .fu-verdict.NG{background:linear-gradient(135deg,#dc2626,#b91c1c)}
+  .fu-verdict.REVIEW{background:linear-gradient(135deg,#d97706,#b45309)}
+  .fu-verdict .big{font-size:26px;font-weight:800;letter-spacing:1px}
+  .fu-verdict .msg{font-size:12.5px;line-height:1.7;margin-top:6px;opacity:.96}
+  .fu-kv{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .fu-chip{border:1px solid #e3e7ee;border-radius:999px;padding:3px 11px;font-size:11.5px;
+           background:#fafbfc;color:#374151;font-weight:600}
+  .fu-chip.warn{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+  .fu-chip.red{background:#fee2e2;border-color:#fca5a5;color:#b91c1c}
+  .fu-chip.blue{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}
+  .fu-list{margin:6px 0 12px;padding-left:0;list-style:none}
+  .fu-list li{border-left:3px solid #f59e0b;background:#fffbeb;border-radius:0 6px 6px 0;
+              padding:7px 10px;font-size:12.5px;line-height:1.6;margin-bottom:6px;color:#78350f}
+  .fu-list.conflict li{border-color:#dc2626;background:#fef2f2;color:#991b1b}
+  .fu-path{counter-reset:step;list-style:none;margin:6px 0 0;padding:0}
+  .fu-path li{position:relative;padding:6px 8px 6px 30px;font-size:12px;line-height:1.55;
+              border-bottom:1px dashed #eef1f5;color:#374151}
+  .fu-path li::before{counter-increment:step;content:counter(step);position:absolute;left:6px;top:7px;
+              width:18px;height:18px;border-radius:50%;background:#e0e7ff;color:#3730a3;
+              font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  table.fu-tab{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+  .fu-tab th,.fu-tab td{border-bottom:1px solid #eef1f5;padding:6px 7px;text-align:left}
+  .fu-tab th{color:#6b7280;background:#fafbfc;font-weight:600}
+  .fu-raw{margin-top:10px}
+  .fu-raw summary{cursor:pointer;font-size:12.5px;color:#2563eb;font-weight:600}
+  .fu-raw pre{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:12px;font-size:11px;
+              overflow:auto;max-height:340px;margin-top:8px}
+  .fu-err{background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;
+          padding:12px;font-size:13px;line-height:1.7;white-space:pre-wrap}
+  .fu-empty{color:#9ca3af;font-size:13px;text-align:center;padding:50px 10px;line-height:2}
+  .fu-stable-ok{color:#15803d;font-weight:700;font-size:12.5px;margin-left:8px}
+  .fu-stable-bad{color:#b91c1c;font-weight:700;font-size:12.5px;margin-left:8px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/app.js"></script>
+<script>
+QC.mountChrome("fusion.html");
+const el = document.getElementById("page-content");
+
+const THR = 0.60;
+
+function link(over){
+  return Object.assign({
+    inspection_id:"INS-DEMO-001", product_id:"P-001", batch_id:"B-001",
+    timestamp:"2026-12-28T10:00:00", pairing_type:"real",
+    correlation_evidence:"同批次 B-001、同一检测工位时间窗内关联",
+    visual_result_id:"VIS-001", measurement_result_id:"MEAS-001", audio_result_id:"AUD-001"
+  }, over||{});
+}
+function V(status, conf, extra){ return Object.assign({status, source_id:"VIS-001",
+  model_version:"d01-yolov8n-v0.1.0", confidence:conf, anomaly_score:null, available:true,
+  evidence:{defects:[]}}, extra||{}); }
+function M(status, extra){ return Object.assign({status, source_id:"MEAS-001",
+  model_version:"measurement-geo-v0.1", confidence:null, anomaly_score:null, available:true,
+  evidence:{calibrated:true, data_source:"real", measurements:[{item:"孔径", measured_mm:10.02}]}}, extra||{}); }
+function A(status, conf, score, extra){ return Object.assign({status, source_id:"AUD-001",
+  model_version:"d04-audio-baseline-pending", confidence:conf, anomaly_score:score, available:true,
+  evidence:{}}, extra||{}); }
+
+function req(over){
+  return Object.assign({
+    link:link(), visual:V("OK",0.95), measurement:M("OK"), audio:A("OK",0.92,null),
+    low_conf_threshold:THR, require_all_modalities:true, allow_synthetic:true
+  }, over||{});
+}
+
+const SCENES = [
+  {id:"M04", name:"M04 三模态一致正常", desc:"视觉/尺寸/音频均高置信 OK → OK", build:()=>req()},
+  {id:"M02", name:"M02 视正常 × 音频异常", desc:"跨模态冲突，默认转人工 REVIEW",
+    build:()=>req({audio:A("NG",0.9,3.21)})},
+  {id:"M03", name:"M03 视异常 × 音频正常", desc:"视觉缺陷硬证据优先 → NG，冲突留痕",
+    build:()=>req({visual:V("NG",0.93,{defects:[{class_name:"short",confidence:0.93}]})})},
+  {id:"M05", name:"M05 视觉+音频一致异常", desc:"多模态一致 NG",
+    build:()=>req({visual:V("NG",0.93), audio:A("NG",0.9,2.8)})},
+  {id:"M06", name:"M06 视觉低置信", desc:"conf<0.60 不输出确定结论 → REVIEW",
+    build:()=>req({visual:V("OK",0.40)})},
+  {id:"M07", name:"M07 缺失音频", desc:"完整模式缺模态不静默 → REVIEW",
+    build:()=>req({audio:null})},
+  {id:"M07b", name:"M07b 单模态降级模式", desc:"关闭 require_all，仅视觉可出结论",
+    build:()=>req({measurement:null,audio:null,require_all_modalities:false})},
+  {id:"DIM-NG", name:"已标定尺寸超差", desc:"确定性硬规则 → NG",
+    build:()=>req({measurement:M("NG",{evidence:{calibrated:true,data_source:"real",
+      measurements:[{item:"孔径",measured_mm:10.40,tolerance_max_mm:10.20}]}})})},
+  {id:"DIM-UNCAL", name:"未标定尺寸异常", desc:"仿真/未计量不自动定罪 → REVIEW",
+    build:()=>req({measurement:M("NG",{evidence:{calibrated:false,data_source:"synthetic"}})})},
+  {id:"M08", name:"M08 产品ID不一致", desc:"视觉证据指向 P-OTHER → 409 拒绝融合",
+    build:()=>req({visual:V("OK",0.95,{product_id:"P-OTHER"})})},
+  {id:"M09", name:"M09 synthetic 模拟配对", desc:"显式标记，不计真实多模态效果",
+    build:()=>req({link:link({pairing_type:"synthetic",correlation_evidence:null,
+      inspection_id:"INS-SYN-001"})})},
+  {id:"M01", name:"M01 真实配对缺关联证据", desc:"real 无 correlation_evidence → 422",
+    build:()=>req({link:link({correlation_evidence:""})})},
+];
+
+let lastPayload = null;
+
+function renderShell(){
+  el.innerHTML = `
+  <div class="fu-warn">
+    <b>诚信边界：</b>当前 D04/D05 真实音频尚未到位、D03 铸件与 D04 音频也没有同产品同步采集的真实配对。
+    本页用于<b>工单03-3 关联契约、规则/决策融合、冲突与门控逻辑的可点击联调</b>；下方场景均为
+    <b>显式构造的规则样例（synthetic）</b>，不是真实模型预测，更不代表真实多模态融合指标。
+    真实配对到位后，同一接口直接消费各模态真实结果即可。规则版本：<span id="fu-ver">加载中…</span>
+  </div>
+  <div class="fu-grid">
+    <div class="fu-panel">
+      <h3>验收场景（M01–M10）</h3>
+      <div class="fu-sub">点击填充请求并自动调用融合接口。</div>
+      <div class="fu-scenes" id="fu-scenes"></div>
+    </div>
+    <div class="fu-panel">
+      <h3>融合请求 JSON</h3>
+      <div class="fu-sub">字段与 <code>POST /api/v1/fusion/inspect</code> 完全一致，可手动修改后重放。</div>
+      <textarea id="fu-json" spellcheck="false"></textarea>
+      <div class="fu-actions">
+        <button class="fu-btn" id="fu-run">执行融合判定</button>
+        <button class="fu-btn ghost" id="fu-twice">连续调用2次比稳定性(M10)</button>
+        <span id="fu-stable"></span>
+      </div>
+    </div>
+    <div class="fu-panel" id="fu-result">
+      <div class="fu-empty">◈<br>选择左侧场景或点击“执行融合判定”<br>融合结论、冲突原因与决策路径会显示在这里</div>
+    </div>
+  </div>`;
+
+  const box = document.getElementById("fu-scenes");
+  box.innerHTML = SCENES.map((s,i)=>
+    `<button class="fu-scene" data-i="${i}"><b>${QC.esc(s.name)}</b><span>${QC.esc(s.desc)}</span></button>`
+  ).join("");
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    const p = SCENES[Number(b.dataset.i)].build();
+    document.getElementById("fu-json").value = JSON.stringify(p,null,2);
+    runOnce();
+  });
+  document.getElementById("fu-run").onclick = runOnce;
+  document.getElementById("fu-twice").onclick = runTwice;
+
+  QC.api.get("/api/v1/fusion/rules").then(m=>{
+    document.getElementById("fu-ver").textContent =
+      `${m.rule_version} · 低置信阈值 ${m.default_low_conf_threshold}`;
+  }).catch(()=>{ document.getElementById("fu-ver").textContent="后端未连接"; });
+
+  document.getElementById("fu-json").value = JSON.stringify(SCENES[3].build(),null,2);
+
+  // 支持 ?scene=M02 深链自动执行，便于演示与自动化截图。
+  const want = new URLSearchParams(location.search).get("scene");
+  if(want){
+    const idx = SCENES.findIndex(s=>s.id.toLowerCase()===String(want).toLowerCase());
+    if(idx>=0){
+      document.getElementById("fu-json").value =
+        JSON.stringify(SCENES[idx].build(),null,2);
+      runOnce();
+    }
+  }
+}
+
+function readPayload(){
+  const txt = document.getElementById("fu-json").value;
+  try { return JSON.parse(txt); }
+  catch(e){ throw new Error("JSON 格式错误："+e.message); }
+}
+
+async function runOnce(){
+  const out = document.getElementById("fu-result");
+  document.getElementById("fu-stable").textContent="";
+  let payload;
+  try { payload = readPayload(); }
+  catch(e){ out.innerHTML = `<div class="fu-err">${QC.esc(e.message)}</div>`; return; }
+  lastPayload = payload;
+  out.innerHTML = `<div class="fu-empty">判定中…</div>`;
+  try{
+    const r = await QC.api.post("/api/v1/fusion/inspect", payload);
+    renderSuccess(r);
+    return r;
+  }catch(err){
+    const d = err.data && err.data.detail;
+    const code = d && d.code ? d.code : ("HTTP "+err.status);
+    const msg = d && d.message ? d.message : err.message;
+    out.innerHTML = `<div class="fu-err"><b>请求被拒绝（${QC.esc(code)}）</b>\n\n${QC.esc(msg)}</div>`;
+  }
+}
+
+async function runTwice(){
+  const a = await runOnce();
+  if(!a) return;
+  try{
+    const b = await QC.api.post("/api/v1/fusion/inspect", lastPayload);
+    const same = JSON.stringify(a)===JSON.stringify(b);
+    const s = document.getElementById("fu-stable");
+    s.className = same ? "fu-stable-ok" : "fu-stable-bad";
+    s.textContent = same ? "✓ 两次结果完全一致（M10 稳定）" : "✗ 两次结果不一致";
+  }catch(e){ /* 第一次已渲染错误 */ }
+}
+
+function listOrEmpty(arr, cls, empty){
+  if(!arr || !arr.length) return `<div class="fu-sub">${empty}</div>`;
+  return `<ul class="fu-list ${cls||""}">${arr.map(x=>`<li>${QC.esc(x)}</li>`).join("")}</ul>`;
+}
+
+function renderSuccess(r){
+  const out = document.getElementById("fu-result");
+  const q = r.quality_status;
+  const qcn = {OK:"合格 OK", NG:"不合格 NG", REVIEW:"待人工复核 REVIEW"}[q] || q;
+  const chips = [
+    `<span class="fu-chip blue">${QC.esc(r.rule_version)}</span>`,
+    `<span class="fu-chip">配对：${r.pairing_type}${r.synthetic?"（模拟）":""}</span>`,
+    r.conflict_detected?`<span class="fu-chip red">检测到模态冲突</span>`:"",
+    r.review_required?`<span class="fu-chip warn">需要人工复核</span>`:"",
+    r.fusion_confidence!=null?`<span class="fu-chip">保守置信度 ${(r.fusion_confidence*100).toFixed(0)}%</span>`:"",
+  ].join("");
+
+  const srcRows = r.evidence_sources.map(s=>`<tr>
+      <td>${QC.esc(s.modality)}</td>
+      <td>${QC.esc(s.source_id)}</td>
+      <td>${QC.esc(s.model_version||"—")}</td>
+      <td>${s.available?'<span class="tag" style="background:#dcfce7;color:#15803d">有效</span>'
+                    :'<span class="tag" style="background:#fee2e2;color:#b91c1c">缺失/未知</span>'}</td>
+    </tr>`).join("");
+
+  out.innerHTML = `
+    <div class="fu-verdict ${q}">
+      <div class="big">${q==="OK"?"✓":q==="NG"?"✕":"⚠"} ${QC.esc(qcn)}</div>
+      <div class="msg">${QC.esc(r.message)}</div>
+    </div>
+    <div class="fu-kv">${chips}</div>
+
+    <h3 style="font-size:13.5px;margin:10px 0 4px">冲突原因</h3>
+    ${listOrEmpty(r.conflict_reasons,"conflict","无跨模态冲突。")}
+
+    <h3 style="font-size:13.5px;margin:10px 0 4px">复核/门控原因</h3>
+    ${listOrEmpty((r.review_reasons||[]).filter(x=>!(r.conflict_reasons||[]).includes(x)),"","无额外复核项（冲突已在上区列出）。")}
+
+    <h3 style="font-size:13.5px;margin:10px 0 4px">决策路径（可解释规则命中）</h3>
+    <ol class="fu-path">${r.decision_path.map(p=>`<li>${QC.esc(p)}</li>`).join("")}</ol>
+
+    <h3 style="font-size:13.5px;margin:14px 0 4px">证据来源（可回溯）</h3>
+    <table class="fu-tab"><thead><tr><th>模态</th><th>结果ID</th><th>模型版本</th><th>状态</th></tr></thead>
+    <tbody>${srcRows}</tbody></table>
+
+    <details class="fu-raw">
+      <summary>查看完整融合响应 JSON（含各模态原始结果）</summary>
+      <pre>${QC.esc(JSON.stringify(r,null,2))}</pre>
+    </details>`;
+}
+
+renderShell();
+</script>
+</body>
+</html>

@@ -57,6 +57,18 @@ from ..schemas.visual_contract import (
     visual_from_d02,
     visual_from_d03,
 )
+from ..fusion import (
+    RULE_VERSION as FUSION_RULE_VERSION,
+    MODALITIES as FUSION_MODALITIES,
+    QUALITY_STATUSES as FUSION_QUALITY_STATUSES,
+    FusionRequest as FusionDecisionRequest,
+    FusionResponse as FusionDecisionResponse,
+    fuse as fuse_modalities,
+    FusionError,
+    ProductMismatchError,
+    InvalidPairingError,
+)
+from ..fusion.schema import DEFAULT_LOW_CONF_THRESHOLD
 from .schemas import BatchTaskRequest, PathPredictRequest
 
 logger = get_logger("api")
@@ -1012,6 +1024,44 @@ def get_task(task_id: str):
     if not rows:
         raise HTTPException(404, f"任务不存在: {task_id}")
     return rows[0]
+
+
+# --------------------------------------------------------------------------- #
+# 工单03-3 多模态融合：统一关联 + 规则/决策融合 + 冲突/低置信/缺失门控
+# 说明：当前无真实 D03×D04 配对数据，接口对 synthetic 输入强制标记，
+# 不产生真实多模态效果指标；只做可追溯的确定性融合判定。
+# --------------------------------------------------------------------------- #
+@app.get("/api/v1/fusion/rules")
+def fusion_rules_meta():
+    return {
+        "rule_version": FUSION_RULE_VERSION,
+        "modalities": list(FUSION_MODALITIES),
+        "quality_statuses": list(FUSION_QUALITY_STATUSES),
+        "default_low_conf_threshold": DEFAULT_LOW_CONF_THRESHOLD,
+        "pairing_types": ["real", "synthetic"],
+    }
+
+
+@app.post("/api/v1/fusion/inspect", response_model=FusionDecisionResponse)
+def fusion_inspect(payload: FusionDecisionRequest):
+    try:
+        return fuse_modalities(payload)
+    except ProductMismatchError as e:
+        # M08：跨产品关联拒绝，调用方应转入异常队列，而不是得到融合结论。
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "PRODUCT_MISMATCH", "message": str(e)},
+        )
+    except InvalidPairingError as e:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INVALID_PAIRING", "message": str(e)},
+        )
+    except FusionError as e:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "FUSION_ERROR", "message": str(e)},
+        )
 
 
 # --------------------------------------------------------------------------- #

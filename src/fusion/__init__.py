@@ -19,7 +19,9 @@ from .schema import (
     QUALITY_OK,
     QUALITY_NG,
     QUALITY_REVIEW,
+    QUALITY_STATUSES,
     MODALITIES,
+    DEFAULT_LOW_CONF_THRESHOLD,
     ModalityResult,
     InspectionLink,
     FusionRequest,
@@ -35,11 +37,13 @@ from .association import (
     partition_links,
 )
 from .rules import fuse
+from .decision import weighted_decision, DEFAULT_WEIGHTS, DECISION_VERSION
 
 __all__ = [
     "RULE_VERSION", "PAIR_REAL", "PAIR_SYNTHETIC",
     "STATUS_OK", "STATUS_NG", "STATUS_UNKNOWN",
-    "QUALITY_OK", "QUALITY_NG", "QUALITY_REVIEW", "MODALITIES",
+    "QUALITY_OK", "QUALITY_NG", "QUALITY_REVIEW", "QUALITY_STATUSES",
+    "MODALITIES", "DEFAULT_LOW_CONF_THRESHOLD",
     "ModalityResult", "InspectionLink", "FusionRequest", "FusionResponse",
     "EvidenceSource", "FusionError", "ProductMismatchError",
     "InvalidPairingError", "validate_link", "assert_product_consistency",
