@@ -1,0 +1,51 @@
+{
+  "checked_at": "2026-12-28T13:17:20",
+  "db_path": "C:\\Users\\caolisheng\\Desktop\\工单\\工单02\\experiments\\qc_mvp.db",
+  "counts": {
+    "datasets": 5,
+    "models": 2,
+    "tasks": 1,
+    "predictions": 4,
+    "evaluations": 16,
+    "badcases": 123
+  },
+  "recent_tasks": [
+    {
+      "task_id": "95e6879207d2",
+      "task_type": "batch_evaluate",
+      "status": "success",
+      "dataset_id": "D03",
+      "created_at": "2026-12-24T16:28:15"
+    }
+  ],
+  "recent_predictions": [
+    {
+      "id": 4,
+      "dataset_id": "D01",
+      "model_version": "yolov8n-d01-v0.1.0",
+      "latency_ms": 477.1,
+      "created_at": "2026-12-28T08:48:18"
+    },
+    {
+      "id": 3,
+      "dataset_id": "D03",
+      "model_version": "resnet18-d03-v0.1.0",
+      "latency_ms": 11.0,
+      "created_at": "2026-12-24T10:57:50"
+    },
+    {
+      "id": 2,
+      "dataset_id": "D03",
+      "model_version": "resnet18-d03-v0.1.0",
+      "latency_ms": 19.0,
+      "created_at": "2026-12-24T10:56:56"
+    },
+    {
+      "id": 1,
+      "dataset_id": "D03",
+      "model_version": "resnet18-d03-v0.1.0",
+      "latency_ms": 134.5,
+      "created_at": "2026-12-24T10:39:23"
+    }
+  ]
+}

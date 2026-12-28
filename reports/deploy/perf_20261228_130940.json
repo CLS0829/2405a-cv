@@ -1,0 +1,73 @@
+{
+  "tested_at": "2026-12-28T13:09:40",
+  "base_url": "http://127.0.0.1:8000",
+  "concurrency": 10,
+  "total": 100,
+  "environment": "Windows + RTX 4070 Laptop 8GB + Python 3.11 + 单worker uvicorn + NVIDIA GeForce RTX 4070 Laptop GPU",
+  "scenarios": [
+    {
+      "scenario": "health",
+      "method": "GET",
+      "path": "/api/health",
+      "concurrency": 10,
+      "total_requests": 100,
+      "wall_seconds": 0.095,
+      "qps": 1051.39,
+      "latency_ms": {
+        "min": 1.41,
+        "mean": 8.12,
+        "p50": 5.38,
+        "p95": 24.27,
+        "p99": 26.72,
+        "max": 27.78
+      },
+      "success": 100,
+      "error_count": 0,
+      "error_rate": 0.0,
+      "status_counts": {
+        "200": 100
+      },
+      "sample_errors": []
+    },
+    {
+      "scenario": "fusion_rule",
+      "method": "POST",
+      "path": "/api/v1/fusion/inspect",
+      "concurrency": 10,
+      "total_requests": 100,
+      "wall_seconds": 0.106,
+      "qps": 941.22,
+      "latency_ms": {
+        "min": 5.19,
+        "mean": 9.5,
+        "p50": 8.25,
+        "p95": 23.31,
+        "p99": 31.91,
+        "max": 32.24
+      },
+      "success": 100,
+      "error_count": 0,
+      "error_rate": 0.0,
+      "status_counts": {
+        "200": 100
+      },
+      "sample_errors": []
+    }
+  ],
+  "audio": {
+    "scenario": "audio_infer_sequential",
+    "sample_id": "section_00_source_test_anomaly_0000",
+    "runs": 5,
+    "success": 5,
+    "cold_start_first_ms": 2307.49,
+    "warm_latency_ms": [
+      5.62,
+      20.27,
+      4.73,
+      4.46
+    ],
+    "warm_mean_ms": 8.77,
+    "errors": [],
+    "note": "顺序单并发，避免8GB显存并发OOM；含首次模型加载"
+  }
+}

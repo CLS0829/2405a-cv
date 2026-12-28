@@ -1,0 +1,16 @@
+{
+  "target_ref": "wo03-1-v0.1-baseline",
+  "checked_at": "2026-12-28T13:11:49",
+  "current_head": "6abd436",
+  "resolvable": true,
+  "target_commit": "450753523b64",
+  "entry_files_present": {
+    "src/api/main.py": true,
+    "frontend/index.html": true,
+    "requirements.txt": true
+  },
+  "archive_ok": true,
+  "archive_size_kb": 21890.0,
+  "extracted_entries_ok": true,
+  "rollback_verified": true
+}

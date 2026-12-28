@@ -43,6 +43,9 @@ golden_test_set/**/*.jpeg
 golden_test_set/**/*.png
 golden_test_set/**/*.wav
 
+# ===== 备份（工单04 数据库备份含业务数据，不入库）=====
+backups/
+
 # ===== Logs / cache / outputs =====
 logs/*
 !logs/.gitkeep

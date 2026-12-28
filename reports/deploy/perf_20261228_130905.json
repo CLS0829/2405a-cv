@@ -1,0 +1,61 @@
+{
+  "tested_at": "2026-12-28T13:09:05",
+  "base_url": "http://127.0.0.1:8000",
+  "concurrency": 10,
+  "total": 100,
+  "environment": "Windows + RTX 4070 Laptop 8GB + Python 3.11 + 单worker uvicorn + NVIDIA GeForce RTX 4070 Laptop GPU",
+  "scenarios": [
+    {
+      "scenario": "health",
+      "method": "GET",
+      "path": "/api/health",
+      "concurrency": 10,
+      "total_requests": 100,
+      "wall_seconds": 0.14,
+      "qps": 713.2,
+      "latency_ms": {
+        "min": 0.74,
+        "mean": 12.48,
+        "p50": 4.05,
+        "p95": 60.82,
+        "p99": 63.65,
+        "max": 63.85
+      },
+      "success": 100,
+      "error_count": 0,
+      "error_rate": 0.0,
+      "status_counts": {
+        "200": 100
+      },
+      "sample_errors": []
+    },
+    {
+      "scenario": "fusion_rule",
+      "method": "POST",
+      "path": "/api/v1/fusion/inspect",
+      "concurrency": 10,
+      "total_requests": 100,
+      "wall_seconds": 0.108,
+      "qps": 922.69,
+      "latency_ms": {
+        "min": 6.24,
+        "mean": 9.61,
+        "p50": 8.51,
+        "p95": 16.45,
+        "p99": 24.75,
+        "max": 25.27
+      },
+      "success": 100,
+      "error_count": 0,
+      "error_rate": 0.0,
+      "status_counts": {
+        "200": 100
+      },
+      "sample_errors": []
+    }
+  ],
+  "audio": {
+    "scenario": "audio_infer",
+    "skipped": "无可用音频样本"
+  }
+}

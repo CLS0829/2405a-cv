@@ -1,0 +1,90 @@
+{
+  "checked_at": "2026-12-28T13:07:55",
+  "project_root": "C:\\Users\\caolisheng\\Desktop\\工单\\工单02",
+  "python": {
+    "version": "3.11.18",
+    "executable": "D:\\Miniconda3\\envs\\yolo\\python.exe",
+    "implementation": "CPython"
+  },
+  "os": {
+    "system": "Windows",
+    "release": "10",
+    "machine": "AMD64"
+  },
+  "packages": {
+    "fastapi": "0.168.4",
+    "uvicorn": "0.58.0",
+    "pydantic": "2.14.4",
+    "python-multipart": "0.0.37",
+    "httpx": "0.29.0",
+    "numpy": "2.4.6",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.9.1",
+    "Pillow": "13.0.0",
+    "PyYAML": "6.0.5",
+    "torch": "2.4.1+cu121",
+    "torchvision": "0.19.1+cu121",
+    "ultralytics": "8.4.237",
+    "soundfile": "0.14.0",
+    "matplotlib": "3.11.2"
+  },
+  "missing_required": [],
+  "gpu": {
+    "torch_installed": true,
+    "cuda_available": true,
+    "torch_version": "2.4.1+cu121",
+    "gpu_name": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "total_vram_gb": 8.0,
+    "cuda_runtime": "12.1"
+  },
+  "disk": {
+    "path": "C:\\Users\\caolisheng\\Desktop\\工单\\工单02",
+    "total_gb": 239.9,
+    "free_gb": 120.2
+  },
+  "port": {
+    "port": 8000,
+    "in_use": false,
+    "note": "空闲"
+  },
+  "paths": [
+    {
+      "path": "experiments/qc_mvp.db",
+      "exists": true,
+      "size_mb": 0.32
+    },
+    {
+      "path": "models/audio/autoencoder_v1.pt",
+      "exists": true,
+      "size_mb": 0.73
+    },
+    {
+      "path": "frontend/index.html",
+      "exists": true,
+      "size_mb": 0.01
+    },
+    {
+      "path": "frontend/audio.html",
+      "exists": true,
+      "size_mb": 0.01
+    },
+    {
+      "path": "frontend/fusion.html",
+      "exists": true,
+      "size_mb": 0.01
+    },
+    {
+      "path": "frontend/diagnosis.html",
+      "exists": true,
+      "size_mb": 0.01
+    }
+  ],
+  "env": {
+    "QC_HOST": "(default 127.0.0.1)",
+    "QC_PORT": "(default 8000)",
+    "QC_AUTH_ENABLED": "0",
+    "QC_MVP_DB": "(default experiments/qc_mvp.db)",
+    "QC_MODEL_DEVICE": "auto"
+  },
+  "overall": "PASS"
+}

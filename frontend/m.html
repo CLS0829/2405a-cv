@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1f5fbf">
+<title>移动质检 · 工业智能质检</title>
+<style>
+  :root{--ok:#1a9e57;--ng:#d83a3a;--warn:#c77700;--line:#e3e7ef;--bg:#f4f6fa;--pri:#1f5fbf;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:#1c2433;font-size:15px;padding-bottom:84px;}
+  header{position:sticky;top:0;z-index:10;background:linear-gradient(135deg,#1f5fbf,#2f7de1);
+         color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;}
+  header h1{font-size:17px;margin:0;font-weight:600;}
+  header .sub{font-size:11px;opacity:.85;margin-top:2px;}
+  .gear{background:rgba(255,255,255,.18);border:none;color:#fff;width:36px;height:36px;
+        border-radius:10px;font-size:18px;}
+  .tabs{display:flex;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:60px;z-index:9;}
+  .tabs button{flex:1;padding:13px 0;border:none;background:none;font-size:15px;color:#667;
+       border-bottom:3px solid transparent;font-weight:600;}
+  .tabs button.active{color:var(--pri);border-bottom-color:var(--pri);}
+  main{padding:14px;}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;}
+  label.fld{display:block;font-size:13px;color:#556;margin:10px 0 6px;font-weight:600;}
+  select,input[type=text]{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;
+       font-size:15px;background:#fff;}
+  .upload{display:block;border:2px dashed #b9c6e0;border-radius:14px;padding:26px 16px;text-align:center;
+       color:#5a6b8c;background:#fafcff;cursor:pointer;}
+  .upload input{display:none;}
+  .upload .big{font-size:34px;display:block;margin-bottom:8px;}
+  .preview{position:relative;margin-top:12px;display:none;}
+  .preview img{width:100%;border-radius:10px;display:block;}
+  .preview canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;}
+  .btn{width:100%;padding:14px;border:none;border-radius:12px;font-size:16px;font-weight:700;
+       background:var(--pri);color:#fff;margin-top:14px;}
+  .btn:disabled{opacity:.55;}
+  .btn.ghost{background:#eef3fc;color:var(--pri);}
+  .verdict{border-radius:14px;padding:18px;text-align:center;color:#fff;margin-bottom:14px;display:none;}
+  .verdict .v{font-size:30px;font-weight:800;letter-spacing:2px;}
+  .verdict .m{font-size:13px;opacity:.92;margin-top:6px;}
+  .v-OK{background:var(--ok);} .v-NG{background:var(--ng);} .v-UNKNOWN,.v-REVIEW{background:var(--warn);}
+  .kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f0f2f7;font-size:14px;}
+  .kv:last-child{border-bottom:none;}
+  .kv .k{color:#7a869c;} .kv .val{font-weight:600;text-align:right;max-width:60%;word-break:break-all;}
+  .deflist{margin:8px 0 0;padding:0;list-style:none;}
+  .deflist li{background:#fff5f5;border:1px solid #f3d2d2;border-radius:10px;padding:10px 12px;margin-bottom:8px;}
+  .deflist .cn{font-weight:700;color:var(--ng);}
+  .deflist .meta{font-size:12px;color:#8a6a6a;margin-top:3px;}
+  .muted{color:#8a94a8;font-size:12px;}
+  .err{background:#fff0f0;border:1px solid #f0c4c4;color:#a33;padding:12px;border-radius:10px;
+       font-size:13px;display:none;margin-top:12px;word-break:break-all;}
+  details{margin-top:12px;} summary{color:var(--pri);font-size:13px;cursor:pointer;}
+  pre{background:#0f172a;color:#d7e2f5;padding:12px;border-radius:10px;overflow-x:auto;
+      font-size:11px;line-height:1.5;max-height:320px;}
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:30;}
+  .sheet .box{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;
+       padding:20px 18px 26px;}
+  .sheet h3{margin:0 0 12px;}
+  .health-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9fb0cc;margin-right:5px;}
+  .health-dot.up{background:#57e39a;} .health-dot.down{background:#ff8a8a;}
+  footer{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);
+       display:flex;}
+  footer a{flex:1;text-align:center;padding:12px 0;color:#6a7690;text-decoration:none;font-size:12px;}
+  footer a.active{color:var(--pri);font-weight:700;}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>工业质检 · 移动工作台</h1>
+    <div class="sub"><span id="dot" class="health-dot"></span><span id="healthText">正在连接服务…</span></div>
+  </div>
+  <button class="gear" id="btnSettings" aria-label="服务器与令牌设置">⚙</button>
+</header>
+
+<div class="tabs">
+  <button id="tabVision" class="active" onclick="switchTab('vision')">📷 视觉检测</button>
+  <button id="tabAudio" onclick="switchTab('audio')">🎧 音频检测</button>
+</div>
+
+<main>
+  <!-- 视觉 -->
+  <section id="paneVision">
+    <div class="card">
+      <label class="fld">检测模型 / 数据集</label>
+      <select id="dataset">
+        <option value="D01">D01 PCB 缺陷检测（拍照/电路板图）</option>
+        <option value="D03">D03 铸件 OK/NG 分类</option>
+        <option value="D02">D02 工业异常检测</option>
+      </select>
+      <label class="fld">置信度阈值 <span id="confVal" class="muted">0.25</span></label>
+      <input type="range" id="conf" min="0.05" max="0.9" step="0.05" value="0.25"
+             oninput="confVal.textContent=this.value">
+      <label class="fld">拍摄或选择图片</label>
+      <label class="upload">
+        <input type="file" id="imgFile" accept="image/*" capture="environment">
+        <span class="big">📸</span>
+        点击拍照 / 从相册选择
+      </label>
+      <div class="preview" id="imgPreview">
+        <img id="imgView" alt="待检测图片">
+        <canvas id="boxCanvas"></canvas>
+      </div>
+      <button class="btn" id="btnVision" disabled>上传并检测</button>
+      <div class="err" id="visionErr"></div>
+    </div>
+    <div class="verdict" id="visionVerdict"><div class="v" id="vStatus"></div><div class="m" id="vMsg"></div></div>
+    <div class="card" id="visionDetail" style="display:none;"></div>
+  </section>
+
+  <!-- 音频 -->
+  <section id="paneAudio" style="display:none;">
+    <div class="card">
+      <label class="fld">水泵运行音频（wav，约 10 秒）</label>
+      <label class="upload">
+        <input type="file" id="audioFile" accept="audio/*,.wav">
+        <span class="big">🎵</span>
+        <span id="audioName">点击选择音频文件</span>
+      </label>
+      <button class="btn" id="btnAudio" disabled>上传并检测</button>
+      <div class="err" id="audioErr"></div>
+    </div>
+    <div class="verdict" id="audioVerdict"><div class="v" id="aStatus"></div><div class="m" id="aMsg"></div></div>
+    <div class="card" id="audioDetail" style="display:none;"></div>
+  </section>
+</main>
+
+<footer>
+  <a href="/index.html">🖥 PC 工作台</a>
+  <a href="/fusion.html">🔀 多模态融合</a>
+  <a href="/diagnosis.html">🩺 智能诊断</a>
+  <a href="/audio.html">🎧 音频页</a>
+</footer>
+
+<!-- 设置弹层 -->
+<div class="sheet" id="sheet">
+  <div class="box">
+    <h3>服务器与访问令牌</h3>
+    <label class="fld">API 地址（默认当前站点）</label>
+    <input type="text" id="baseUrl" placeholder="http://127.0.0.1:8000">
+    <label class="fld">访问令牌（开启鉴权时填写，可不填）</label>
+    <input type="text" id="token" placeholder="Bearer Token">
+    <button class="btn" onclick="saveSettings()">保存并测试连接</button>
+    <button class="btn ghost" onclick="document.getElementById('sheet').style.display='none'">取消</button>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let selectedImg = null;
+
+function base(){ return ($('baseUrl').value || location.origin).replace(/\/$/,''); }
+function authHeaders(){ const t = localStorage.getItem('qc_token'); return t ? {'Authorization':'Bearer '+t} : {}; }
+
+function switchTab(t){
+  $('tabVision').classList.toggle('active', t==='vision');
+  $('tabAudio').classList.toggle('active', t==='audio');
+  $('paneVision').style.display = t==='vision' ? '' : 'none';
+  $('paneAudio').style.display = t==='audio' ? '' : 'none';
+}
+
+// ---------- 健康检查 ----------
+async function health(){
+  try{
+    const r = await fetch(base()+'/api/health');
+    const j = await r.json();
+    $('dot').className = 'health-dot up';
+    $('healthText').textContent = '服务正常 · v'+(j.version||'?')+' '+(j.git_commit&&j.git_commit!=='unknown'?j.git_commit:'');
+  }catch(e){
+    $('dot').className = 'health-dot down';
+    $('healthText').textContent = '无法连接服务（点右上角⚙设置地址）';
+  }
+}
+
+// ---------- 设置 ----------
+$('btnSettings').onclick = ()=>{
+  $('baseUrl').value = localStorage.getItem('qc_base') || location.origin;
+  $('token').value = localStorage.getItem('qc_token') || '';
+  $('sheet').style.display='block';
+};
+function saveSettings(){
+  localStorage.setItem('qc_base', $('baseUrl').value.trim());
+  localStorage.setItem('qc_token', $('token').value.trim());
+  $('sheet').style.display='none'; health();
+}
+
+// ---------- 图片选择与画框 ----------
+$('imgFile').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  selectedImg = f;
+  $('btnVision').disabled = false;
+  $('visionErr').style.display='none';
+  const url = URL.createObjectURL(f);
+  $('imgView').src = url;
+  $('imgPreview').style.display='block';
+};
+function drawBoxes(defects){
+  const img=$('imgView'), cv=$('boxCanvas'), ctx=cv.getContext('2d');
+  cv.width=img.naturalWidth; cv.height=img.naturalHeight;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  (defects||[]).forEach(d=>{
+    const b=d.bbox; if(!b||b.length<4) return;
+    const [x1,y1,x2,y2]=b;
+    ctx.lineWidth=Math.max(2,cv.width/300);
+    ctx.strokeStyle='#ff3b30'; ctx.strokeRect(x1,y1,x2-x1,y2-y1);
+    const label=(d.class_name||'defect')+' '+(d.confidence!=null?(d.confidence*100).toFixed(0)+'%':'');
+    ctx.font=(Math.max(14,cv.width/40))+'px sans-serif';
+    const w=ctx.measureText(label).width+10, h=Math.max(20,cv.width/30);
+    ctx.fillStyle='#ff3b30'; ctx.fillRect(x1,Math.max(0,y1-h),w,h);
+    ctx.fillStyle='#fff'; ctx.fillText(label,x1+5,Math.max(h-4,y1-4));
+  });
+}
+
+function kv(k,v){ return `<div class="kv"><span class="k">${k}</span><span class="val">${v??'-'}</span></div>`; }
+function showErr(id, e, status){
+  const box=$(id); box.style.display='block';
+  let msg = e.message || String(e);
+  if(status===401) msg='未授权或令牌无效，请点右上角⚙填写访问令牌。';
+  if(status===403) msg='当前令牌角色无权执行该操作（检测需质检员及以上）。';
+  box.textContent='请求失败：'+msg;
+}
+
+// ---------- 视觉检测 ----------
+$('btnVision').onclick = async ()=>{
+  if(!selectedImg) return;
+  const btn=$('btnVision'); btn.disabled=true; btn.textContent='检测中…';
+  $('visionErr').style.display='none'; $('visionVerdict').style.display='none'; $('visionDetail').style.display='none';
+  try{
+    const fd=new FormData();
+    fd.append('file', selectedImg);
+    fd.append('dataset_id', $('dataset').value);
+    fd.append('conf', $('conf').value);
+    const r=await fetch(base()+'/api/v1/vision/inspect',{method:'POST',headers:authHeaders(),body:fd});
+    const j=await r.json();
+    if(!r.ok){ showErr('visionErr', (j.error&&j.error.message)||j.detail||r.status, r.status); return; }
+    renderVision(j);
+  }catch(e){ showErr('visionErr', e); }
+  finally{ btn.disabled=false; btn.textContent='上传并检测'; }
+};
+
+function renderVision(d){
+  const res=d.result||{};
+  const status=res.status||d.status||'UNKNOWN';
+  const v=$('visionVerdict'); v.style.display='block';
+  v.className='verdict v-'+status;
+  $('vStatus').textContent = status==='OK'?'合格 OK':status==='NG'?'不合格 NG':'需复核';
+  $('vMsg').textContent = d.message || res.message ||
+    (d.classification? (d.classification.class_name+' '+(d.classification.confidence*100).toFixed(1)+'%') : '');
+  drawBoxes(d.defects);
+  let html='';
+  html+=kv('数据集',d.dataset_id)+kv('模型版本',d.model_version)+
+        kv('耗时',d.latency_ms!=null?d.latency_ms.toFixed(1)+' ms':'-')+
+        kv('异常分',d.anomaly_score)+kv('阈值',d.threshold);
+  if(d.classification) html+=kv('分类',d.classification.class_name+' ('+(d.classification.confidence*100).toFixed(1)+'%)');
+  $('visionDetail').innerHTML=html;
+  if(d.defects && d.defects.length){
+    $('visionDetail').innerHTML += '<label class="fld">缺陷明细（'+d.defects.length+'）</label><ul class="deflist">'+
+      d.defects.map(x=>`<li><span class="cn">${x.class_name||'缺陷'}</span>
+        <div class="meta">置信度 ${x.confidence!=null?(x.confidence*100).toFixed(1)+'%':'-'}
+        ${x.bbox?' · 框 ['+x.bbox.map(n=>Math.round(n)).join(', ')+']':''}</div></li>`).join('')+'</ul>';
+  }
+  if(d.measurements && d.measurements.length){
+    $('visionDetail').innerHTML += '<label class="fld">尺寸测量</label>'+
+      d.measurements.map(m=>kv(m.item, (m.measured_mm??'-')+' mm ['+m.status+']')).join('');
+  }
+  $('visionDetail').innerHTML += `<details><summary>原始 JSON</summary><pre>${JSON.stringify(d,null,2)}</pre></details>`;
+  $('visionDetail').style.display='block';
+}
+
+// ---------- 音频 ----------
+$('audioFile').onchange = e=>{
+  const f=e.target.files[0]; if(!f) return;
+  $('audioName').textContent=f.name; $('btnAudio').disabled=false; $('audioErr').style.display='none';
+};
+$('btnAudio').onclick = async ()=>{
+  const f=$('audioFile').files[0]; if(!f) return;
+  const btn=$('btnAudio'); btn.disabled=true; btn.textContent='检测中…';
+  $('audioErr').style.display='none'; $('audioVerdict').style.display='none'; $('audioDetail').style.display='none';
+  try{
+    const fd=new FormData(); fd.append('file', f);
+    const r=await fetch(base()+'/api/v1/audio/predict',{method:'POST',headers:authHeaders(),body:fd});
+    const j=await r.json();
+    if(!r.ok){ showErr('audioErr', j.error?.message||j.detail||r.status, r.status); return; }
+    renderAudio(j);
+  }catch(e){ showErr('audioErr', e); }
+  finally{ btn.disabled=false; btn.textContent='上传并检测'; }
+};
+function renderAudio(d){
+  const p=d.prediction||{};
+  const abnormal=p.status==='abnormal';
+  const review=(p.confidence!=null && p.confidence<0.6) || p.needs_review;
+  const status = abnormal?'NG':(review?'REVIEW':'OK');
+  const v=$('audioVerdict'); v.style.display='block'; v.className='verdict v-'+status;
+  $('aStatus').textContent = abnormal?'异常 ABNORMAL':(review?'建议复核':'正常 NORMAL');
+  $('aMsg').textContent = `异常分 ${p.anomaly_score??'-'} · 置信度 ${p.confidence!=null?(p.confidence*100).toFixed(0)+'%':'-'}`;
+  $('audioDetail').innerHTML =
+    kv('模型',d.model_version)+kv('原始重构误差',p.raw_reconstruction_error)+
+    kv('判定阈值',p.threshold)+kv('需人工复核',p.needs_review?'是':'否')+
+    kv('耗时',d.inference_time_ms!=null?d.inference_time_ms.toFixed(1)+' ms':'-')+
+    `<details><summary>原始 JSON</summary><pre>${JSON.stringify(d,null,2)}</pre></details>`;
+  $('audioDetail').style.display='block';
+}
+
+health();
+setInterval(health, 15000);
+</script>
+</body>
+</html>

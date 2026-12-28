@@ -29,9 +29,12 @@ pytest>=8.0
 # --- D01 目标检测 (yolo 环境已验证 8.4.237) ---
 ultralytics>=8.2
 
-# --- D04/D05 音频 (音频基线阶段再安装, 避免与视觉环境耦合) ---
-# librosa>=0.10
-# soundfile>=0.12
+# --- D04/D05 音频 ---
+# soundfile 跨平台 wheel，提供 wav 读取（libsndfile 随包附带；Linux 精简镜像需 libsndfile1）。
+soundfile>=0.12
+# torchaudio 仅在非 16k 音频重采样时延迟导入，需与 torch 2.4.1+cu121 匹配；
+# 官方 PyTorch CUDA 镜像已内置，裸机安装 torch 时一般随附，故不在此强制拉取以免换源覆盖 CUDA 版本。
+# 本项目未使用 librosa，无需安装。
 
 # --- D02 PatchCore 依赖 faiss (按工单02阶段安装) ---
 # faiss-gpu-cu12 ; sys_platform == "linux"

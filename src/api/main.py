@@ -17,6 +17,7 @@ import io
 import json
 import re
 import threading
+import time
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -31,7 +32,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel
 
-from ..common import db
+from ..common import db, settings
 from ..common.config import load_config, resolve_project_path
 from ..common.logging_utils import get_logger
 from ..common.paths import (BADCASES_DIR, DATASETS_DIR, DATA_VERSIONS_DIR,
@@ -77,14 +78,17 @@ from ..audio.features import AudioLoadError, load_waveform, fix_length
 from ..audio.dataset import load_manifest
 from ..audio import visualization as audio_viz
 from .schemas import BatchTaskRequest, PathPredictRequest
+from .deploy_middleware import DeployMiddleware, METRICS
 
 logger = get_logger("api")
 
-app = FastAPI(title="工业产品智能质检 MVP API", version="1.0.0")
+app = FastAPI(title="工业产品智能质检 MVP API", version=settings.APP_VERSION)
 app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"],
     allow_headers=["*"], allow_credentials=False,
 )
+# 工单04：可选 RBAC + 请求指标（鉴权由 QC_AUTH_ENABLED 控制，默认关闭）。
+app.add_middleware(DeployMiddleware)
 
 # 模型实例缓存，避免每次请求重新加载权重（D03/D02 分别惰性加载）
 _predictors: dict[str, Any] = {}
@@ -278,7 +282,56 @@ def favicon():
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "time": db.now()}
+    """存活探针：进程能响应即可（不强制依赖库，避免探针因 DB 抖动被编排系统杀容器）。"""
+    return {
+        "status": "ok",
+        "time": db.now(),
+        "version": settings.APP_VERSION,
+        "git_commit": settings.GIT_COMMIT,
+        "uptime_seconds": round(time.time() - settings.START_TIME, 1),
+    }
+
+
+@app.get("/api/ready")
+def ready():
+    """就绪探针：数据库可查询、启动同步完成后才返回 200，供 Docker/Nginx 健康检查。"""
+    try:
+        db.query("SELECT 1")
+        db_ok = True
+        err = None
+    except Exception as exc:  # noqa: BLE001 - 就绪检查需把任何 DB 异常转成 503
+        db_ok = False
+        err = str(exc)
+    code = 200 if db_ok else 503
+    return JSONResponse(
+        status_code=code,
+        content={
+            "ready": db_ok,
+            "time": db.now(),
+            "checks": {"database": "ok" if db_ok else f"error: {err}"},
+            "version": settings.APP_VERSION,
+            "git_commit": settings.GIT_COMMIT,
+        },
+    )
+
+
+@app.get("/api/version")
+def version():
+    return {
+        "app": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+        "git_commit": settings.GIT_COMMIT,
+        "model_device": settings.MODEL_DEVICE,
+        "auth_enabled": settings.AUTH_ENABLED,
+        "time": db.now(),
+    }
+
+
+@app.get("/metrics")
+def prometheus_metrics():
+    """轻量 Prometheus 文本指标（工单04 运维监控；工单05 再接完整 Prometheus/Grafana）。"""
+    return Response(content=METRICS.render_prometheus(),
+                    media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
 @app.get("/api/datasets")

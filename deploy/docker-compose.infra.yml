@@ -1,0 +1,72 @@
+# ============================================================
+# 工单04 可选基础设施（架构图中的 MySQL / Redis / MinIO / Qdrant）
+#
+# 诚实边界：当前版本业务后端使用 SQLite + 本地文件卷，并未连接下列服务，
+# 因此默认不启动，避免“起了容器但系统没用”的虚假部署。
+# 本文件按工单04-02 要求提供可启动的标准组件与持久化卷，供工单05 之后
+# 演进（任务队列/对象存储/真实 RAG 向量库）时接线：
+#   docker compose -f deploy/docker-compose.yml \
+#                  -f deploy/docker-compose.infra.yml --profile infra up -d
+# 所有端口只绑定 127.0.0.1，不直接暴露内网（工单04 数据隔离要求）。
+# ============================================================
+services:
+  qc-mysql:
+    image: mysql:8.0
+    container_name: qc-mysql
+    profiles: ["infra"]
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-change-me-mysql}
+      MYSQL_DATABASE: qc_inspection
+    volumes:
+      - qc-mysql-data:/var/lib/mysql
+      - ../database:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_PASSWORD:-change-me-mysql}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  qc-redis:
+    image: redis:7-alpine
+    container_name: qc-redis
+    profiles: ["infra"]
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-change-me-redis}"]
+    volumes:
+      - qc-redis-data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  qc-minio:
+    image: minio/minio:RELEASE.2024-10-13T13-34-11Z
+    container_name: qc-minio
+    profiles: ["infra"]
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-qc-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change-me-minio}
+    volumes:
+      - qc-minio-data:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+
+  qc-qdrant:
+    image: qdrant/qdrant:v1.12.1
+    container_name: qc-qdrant
+    profiles: ["infra"]
+    restart: unless-stopped
+    volumes:
+      - qc-qdrant-data:/qdrant/storage
+    ports:
+      - "127.0.0.1:6333:6333"
+
+volumes:
+  qc-mysql-data:
+  qc-redis-data:
+  qc-minio-data:
+  qc-qdrant-data:
