@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>水泵音频异常检测 · 工业质检工作台</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .au-warn{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:10px;
+           padding:10px 14px;font-size:12.5px;line-height:1.7;margin-bottom:14px}
+  .au-grid{display:grid;grid-template-columns:280px minmax(360px,1fr) minmax(360px,1fr);gap:14px;align-items:start}
+  @media(max-width:1350px){.au-grid{grid-template-columns:1fr}}
+  .au-panel{background:#fff;border:1px solid #e3e7ee;border-radius:10px;padding:14px}
+  .au-panel h3{margin:0 0 10px;font-size:15px}
+  .au-sub{font-size:12px;color:#6b7280;line-height:1.6;margin-bottom:10px}
+  .au-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  select,button.au-btn{border:1px solid #d6dbe4;border-radius:8px;padding:7px 10px;font-size:12.5px;background:#fff}
+  button.au-btn{background:#2563eb;color:#fff;border-color:#2563eb;font-weight:600;cursor:pointer}
+  button.au-btn.ghost{background:#fff;color:#2563eb}
+  .au-list{max-height:300px;overflow:auto;border:1px solid #eef1f5;border-radius:8px}
+  .au-item{padding:7px 10px;font-size:12px;border-bottom:1px solid #f1f4f8;cursor:pointer;
+           display:flex;justify-content:space-between;gap:8px}
+  .au-item:hover{background:#f0f5ff}
+  .au-item .lab{font-weight:700}
+  .au-item.anomaly .lab{color:#dc2626}.au-item.normal .lab{color:#16a34a}
+  .au-head{border-radius:10px;padding:16px;color:#fff;margin-bottom:12px}
+  .au-head.normal{background:linear-gradient(135deg,#16a34a,#15803d)}
+  .au-head.abnormal{background:linear-gradient(135deg,#dc2626,#b91c1c)}
+  .au-head.wait{background:linear-gradient(135deg,#64748b,#475569)}
+  .au-head .q{font-size:24px;font-weight:800}
+  .au-head .s{font-size:12.5px;opacity:.96;margin-top:6px;line-height:1.7}
+  .au-scores{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+  .au-score{border:1px solid #e3e7ee;border-radius:8px;padding:10px;text-align:center}
+  .au-score .v{font-size:22px;font-weight:800;color:#1d4ed8}
+  .au-score .k{font-size:11.5px;color:#6b7280;margin-top:3px}
+  .au-kv{font-size:12.5px;line-height:1.9;color:#374151}
+  .au-kv b{color:#111827}
+  .au-tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700}
+  .au-tag.red{background:#fee2e2;color:#b91c1c}.au-tag.amber{background:#fef3c7;color:#92400e}
+  .au-tag.green{background:#dcfce7;color:#15803d}.au-tag.gray{background:#e5e7eb;color:#374151}
+  pre.au-json{background:#0f172a;color:#e2e8f0;border-radius:8px;padding:11px;font-size:11px;
+              max-height:280px;overflow:auto;margin-top:10px;white-space:pre-wrap;word-break:break-all}
+  .au-fig{width:100%;border:1px solid #eef1f5;border-radius:8px;margin-top:8px;background:#0b1220}
+  table.au-tab{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+  .au-tab th,.au-tab td{border:1px solid #e8ecf2;padding:6px 8px;text-align:center}
+  .au-tab th{background:#f8fafc;color:#475569}
+  .au-err{background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;border-radius:8px;
+          padding:9px 12px;font-size:12.5px;margin-top:10px;display:none}
+  .au-grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+  @media(max-width:1100px){.au-grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="assets/app.js"></script>
+<script>
+QC.mountChrome("audio.html");
+const el = document.getElementById("page-content");
+
+el.innerHTML = `
+<div class="au-warn">
+  <b>真实数据与能力边界：</b>D04 MIMII Pump 共 7218 条 10s 音频（训练正常 5015 / 验证 1003 /
+  源域测试 600 / 目标域 600）。当前 v1 为 <b>normal-only AutoEncoder 基线</b>，
+  实测区分度偏弱（见下方真实指标，未美化）；CNN 为按设备留一的<b>有监督对照实验</b>，协议不同。
+  噪声样本均为<b>人工合成加噪</b>，不是真实现场录音；D05 独立跨工况数据集未到位，不宣称已通过 D05 泛化。
+  <b>异常分数与置信度是两个字段</b>：前者是相对阈值的校准异常程度，后者是离决策边界的间隔，均非概率。
+</div>
+
+<div class="au-grid">
+  <div class="au-panel">
+    <h3>① 选择真实样本 / 上传</h3>
+    <div class="au-sub">从 D04 测试集选一条，或上传自己的 wav（空文件/损坏会返回明确错误码）。</div>
+    <div class="au-row">
+      <select id="group">
+        <option value="source_test">source_test 源域</option>
+        <option value="target_test">target_test 目标域</option>
+      </select>
+      <select id="label">
+        <option value="">全部标签</option>
+        <option value="normal">仅正常</option>
+        <option value="anomaly">仅异常</option>
+      </select>
+      <button class="au-btn ghost" id="loadBtn">加载</button>
+    </div>
+    <div class="au-list" id="sampleList"><div class="au-sub" style="padding:10px">点击“加载”读取样本。</div></div>
+    <div style="margin-top:12px">
+      <input type="file" id="file" accept=".wav,audio/wav">
+      <button class="au-btn" id="uploadBtn" style="margin-top:8px">上传并检测</button>
+    </div>
+    <div class="au-err" id="errBox"></div>
+  </div>
+
+  <div class="au-panel">
+    <h3>② 波形 + Log-Mel</h3>
+    <div class="au-sub" id="visHint">选择样本后显示该音频的真实波形与 Mel 频谱。</div>
+    <img class="au-fig" id="vis" style="display:none" alt="波形与Mel">
+  </div>
+
+  <div class="au-panel">
+    <h3>③ 检测结果（统一 JSON）</h3>
+    <div class="au-head wait" id="head"><div class="q" id="headQ">待运行</div>
+      <div class="s" id="headS">选择样本或上传音频后，这里显示状态、异常分数、置信度与耗时。</div></div>
+    <div class="au-scores">
+      <div class="au-score"><div class="v" id="score">—</div><div class="k">anomaly_score（校准异常分）</div></div>
+      <div class="au-score"><div class="v" id="conf">—</div><div class="k">confidence（阈值间隔，非概率）</div></div>
+    </div>
+    <div class="au-kv" id="kv"></div>
+    <pre class="au-json" id="json">// 完整响应</pre>
+  </div>
+</div>
+
+<div class="au-grid2">
+  <div class="au-panel">
+    <h3>④ 真实评测指标（同一测试集）</h3>
+    <div id="metrics"><div class="au-sub">加载中…</div></div>
+  </div>
+  <div class="au-panel">
+    <h3>⑤ 噪声鲁棒性与图</h3>
+    <div id="noise"><div class="au-sub">加载中…</div></div>
+    <div class="au-row" style="margin-top:8px">
+      <img class="au-fig" id="rocSrc" style="display:none;max-width:48%" src="">
+      <img class="au-fig" id="snrFig" style="display:none;max-width:48%" src="">
+    </div>
+    <div class="au-sub" id="badcaseLink"></div>
+  </div>
+</div>`;
+
+function showError(msg){
+  const b=document.getElementById("errBox");
+  b.style.display="block"; b.textContent=msg;
+}
+function clearError(){ document.getElementById("errBox").style.display="none"; }
+
+function renderResult(r){
+  clearError();
+  const p=r.prediction||{};
+  const abn=p.status==="abnormal";
+  const head=document.getElementById("head");
+  head.className="au-head "+(abn?"abnormal":"normal");
+  document.getElementById("headQ").textContent=abn?"异常 abnormal":"正常 normal";
+  const review=p.needs_review?'<span class="au-tag amber">贴近阈值·建议复核</span>':
+    '<span class="au-tag green">阈值间隔充足</span>';
+  document.getElementById("headS").innerHTML=
+    `sample_id=<b>${QC.esc(r.sample_id)}</b> · ${QC.esc(r.model_version)} · `+
+    `${QC.esc(r.augmentation||"clean")} ${review}`;
+  document.getElementById("score").textContent=QC.num(p.anomaly_score,3);
+  document.getElementById("conf").textContent=QC.num(p.confidence,3);
+  document.getElementById("kv").innerHTML=
+    `原始重构误差 raw_error：<b>${QC.num(p.raw_reconstruction_error,5)}</b><br>`+
+    `判定阈值 threshold：<b>${QC.num(p.threshold,5)}</b>（正常验证集 ${(0.99*100).toFixed(0)} 分位）<br>`+
+    `推理耗时：<b>${r.inference_time_ms} ms</b> · 采样率 ${r.features.sample_rate}Hz · `+
+    `${r.features.duration_seconds}s · ${r.features.n_mels} Mel<br>`+
+    `<span class="au-sub">${QC.esc(r.score_calibration||"")}；${QC.esc(r.confidence_meaning||"")}</span>`;
+  document.getElementById("json").textContent=JSON.stringify(r,null,2);
+}
+
+async function predictSample(id){
+  try{
+    const r=await QC.api.post("/api/v1/audio/predict/sample",{sample_id:id});
+    renderResult(r);
+    const img=document.getElementById("vis");
+    img.style.display="block";
+    img.src=`/api/v1/audio/visualize?sample_id=${encodeURIComponent(id)}&t=${Date.now()}`;
+    document.getElementById("visHint").textContent="样本："+id;
+  }catch(e){ showError("推理失败："+e.message); }
+}
+
+async function loadSamples(){
+  const g=document.getElementById("group").value;
+  const lab=document.getElementById("label").value;
+  const q=new URLSearchParams({group:g,limit:"40"});
+  if(lab) q.set("label",lab);
+  const box=document.getElementById("sampleList");
+  box.innerHTML='<div class="au-sub" style="padding:10px">加载中…</div>';
+  try{
+    const d=await QC.api.get("/api/v1/audio/samples?"+q.toString());
+    if(!d.samples.length){box.innerHTML='<div class="au-sub" style="padding:10px">无样本</div>';return;}
+    box.innerHTML=d.samples.map(s=>
+      `<div class="au-item ${s.label}" data-id="${QC.esc(s.sample_id)}">
+         <span>${QC.esc(s.sample_id.slice(0,46))}</span>
+         <span class="lab">${s.label==="anomaly"?"异常":"正常"}·${QC.esc(s.section)}</span></div>`).join("");
+    box.querySelectorAll(".au-item").forEach(it=>
+      it.onclick=()=>predictSample(it.dataset.id));
+  }catch(e){ box.textContent="加载失败："+e.message; }
+}
+
+document.getElementById("loadBtn").onclick=loadSamples;
+document.getElementById("uploadBtn").onclick=async()=>{
+  const f=document.getElementById("file").files[0];
+  if(!f){showError("请先选择 wav 文件");return;}
+  const fd=new FormData(); fd.append("file",f);
+  try{
+    const r=await QC.api.upload("/api/v1/audio/predict",fd);
+    renderResult(r);
+    document.getElementById("vis").style.display="none";
+    document.getElementById("visHint").textContent="上传文件："+f.name+"（上传样本不提供数据集 Mel 图）";
+  }catch(e){
+    const code=e.data&&e.data.error_code?e.data.error_code:"ERROR";
+    showError(`[${code}] ${e.message}`);
+  }
+};
+
+function metricTable(title,m){
+  if(!m) return `<div class="au-sub">${title}：暂无（需先运行训练脚本）</div>`;
+  const cm=m.confusion_matrix||{};
+  return `<div style="margin-bottom:12px"><b>${title}</b>
+    <table class="au-tab"><tr>
+      <th>AUROC</th><th>AUPRC</th><th>异常Recall</th><th>F1</th><th>正常误报率</th><th>混淆(TP/FN/FP/TN)</th>
+    </tr><tr>
+      <td>${QC.num(m.auroc,3)}</td><td>${QC.num(m.auprc,3)}</td>
+      <td>${QC.pct(m.recall_anomaly)}</td><td>${QC.num(m.f1,3)}</td>
+      <td>${QC.pct(m.normal_false_positive_rate)}</td>
+      <td>${cm.tp??"—"}/${cm.fn??"—"}/${cm.fp??"—"}/${cm.tn??"—"}</td>
+    </tr></table></div>`;
+}
+
+async function loadInfo(){
+  try{
+    const d=await QC.api.get("/api/v1/audio/info");
+    const ae=d.metrics.ae, cnn=d.metrics.cnn_cv, nz=d.metrics.noise;
+    let html="";
+    if(!d.model_ready) html+='<div class="au-warn">模型权重未生成，请先运行 python -m src.audio.train_ae</div>';
+    if(ae){
+      html+=`<div class="au-sub">阈值 ${QC.num(ae.threshold,5)}（${(ae.threshold_quantile*100).toFixed(0)} 分位）；
+        训练 ${ae.data_sizes.fit_normal} / 验证 ${ae.data_sizes.val_normal}；
+        经验验证误报率 ${QC.pct(ae.val_normal_empirical_fpr)}</div>`;
+      html+=metricTable("AE 源域 source_test",ae.source_test);
+      html+=metricTable("AE 目标域 target_test（D04内部跨域）",ae.target_test);
+    }
+    if(cnn){
+      html+=`<div class="au-warn" style="background:#eff6ff;border-color:#93c5fd;color:#1e40af">
+        CNN 对照协议：${QC.esc(cnn.protocol)}。${QC.esc(cnn.warning)}</div>`;
+      html+=metricTable("CNN 留一section OOF（有监督对照）",cnn.overall_oof);
+    }
+    document.getElementById("metrics").innerHTML=html||'<div class="au-sub">暂无指标</div>';
+
+    let nh="";
+    if(nz){
+      nh+=`<div class="au-sub">固定阈值、人工合成高斯加噪（非真实噪声），每条件 ${nz.n_per_condition} 条：</div>
+      <table class="au-tab"><tr><th>条件</th><th>AUROC</th><th>异常Recall</th><th>正常误报率</th><th>F1</th></tr>`+
+      nz.conditions.map(c=>`<tr><td>${QC.esc(c.condition)}</td><td>${QC.num(c.auroc,3)}</td>
+        <td>${QC.pct(c.recall_anomaly)}</td><td>${QC.pct(c.normal_false_positive_rate)}</td>
+        <td>${QC.num(c.f1,3)}</td></tr>`).join("")+`</table>`;
+      const snr=document.getElementById("snrFig");
+      snr.style.display="block"; snr.src=QC.artUrl("reports/audio/figures/snr_curve.png")+"?t="+Date.now();
+    }
+    document.getElementById("noise").innerHTML=nh||'<div class="au-sub">暂无噪声实验</div>';
+    const roc=document.getElementById("rocSrc");
+    roc.style.display="block"; roc.src=QC.artUrl("reports/audio/figures/roc_source_test.png")+"?t="+Date.now();
+    document.getElementById("badcaseLink").innerHTML=
+      `误报/漏报明细：<a href="${QC.artUrl("reports/audio/badcases_ae_v1.csv")}" target="_blank">badcases_ae_v1.csv</a>
+       （归因留空，需人工复核，不自动编造）`;
+  }catch(e){
+    document.getElementById("metrics").textContent="指标加载失败："+e.message;
+  }
+}
+
+loadSamples();
+loadInfo();
+</script>
+</body>
+</html>

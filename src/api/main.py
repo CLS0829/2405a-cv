@@ -36,7 +36,7 @@ from ..common.config import load_config, resolve_project_path
 from ..common.logging_utils import get_logger
 from ..common.paths import (BADCASES_DIR, DATASETS_DIR, DATA_VERSIONS_DIR,
                             EXPERIMENTS_DIR, FRONTEND_DIR, GOLDEN_DIR,
-                            REPORTS_DIR, PROJECT_ROOT, dataset_dir, ensure_dir)
+                            REPORTS_DIR, MODELS_DIR, PROJECT_ROOT, dataset_dir, ensure_dir)
 from ..evaluation.d01_fp_review import (
     VERDICTS as D01_FP_VERDICTS,
     ReviewStore as D01FPReviewStore,
@@ -72,6 +72,10 @@ from ..fusion.schema import DEFAULT_LOW_CONF_THRESHOLD
 from ..diagnosis import build_report, GATE_VERSION as DIAG_GATE_VERSION
 from ..diagnosis.report_html import render_html as render_diagnosis_html
 from ..diagnosis.gating import AUTO_THRESHOLD as DIAG_AUTO_THRESHOLD, REVIEW_THRESHOLD as DIAG_REVIEW_THRESHOLD
+from ..audio.inference import AudioPredictor, get_predictor
+from ..audio.features import AudioLoadError, load_waveform, fix_length
+from ..audio.dataset import load_manifest
+from ..audio import visualization as audio_viz
 from .schemas import BatchTaskRequest, PathPredictRequest
 
 logger = get_logger("api")
@@ -1115,6 +1119,173 @@ def diagnosis_report_html(payload: FusionDecisionRequest):
     report = _diagnose_or_http_error(payload)
     html_text = render_diagnosis_html(report)
     return Response(content=html_text, media_type="text/html; charset=utf-8")
+
+
+# =========================================================================== #
+# 工单03-2 音频异常检测（D04 MIMII Pump）
+# =========================================================================== #
+import tempfile
+from fastapi import UploadFile, File, Body
+from fastapi.responses import JSONResponse
+
+_AUDIO_MANIFEST_CACHE = None
+
+
+def _audio_manifest():
+    global _AUDIO_MANIFEST_CACHE
+    if _AUDIO_MANIFEST_CACHE is None:
+        csv_path = DATASETS_DIR / "D04_MIMII_Pump" / "processed" / "manifest.csv"
+        _AUDIO_MANIFEST_CACHE = load_manifest(csv_path) if csv_path.exists() else []
+    return _AUDIO_MANIFEST_CACHE
+
+
+def _audio_metrics_bundle():
+    base = REPORTS_DIR / "audio"
+    out = {"ae": None, "cnn_cv": None, "noise": None}
+    for key, name in [("ae", "metrics_ae_v1.json"),
+                      ("cnn_cv", "metrics_cnn_cv_v1.json"),
+                      ("noise", "noise_robustness_v1.json")]:
+        p = base / name
+        if p.exists():
+            try:
+                out[key] = json.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                out[key] = None
+    return out
+
+
+@app.get("/api/v1/audio/info")
+def audio_info():
+    """模型是否就绪、阈值/版本配置、已落盘的真实指标（不触发模型加载）。"""
+    ckpt = MODELS_DIR / "audio" / "autoencoder_v1.pt"
+    bundle = _audio_metrics_bundle()
+    threshold = None
+    model_version = None
+    if ckpt.exists():
+        try:
+            import torch
+            meta = torch.load(ckpt, map_location="cpu", weights_only=False)
+            threshold = meta.get("threshold")
+            model_version = meta.get("model_version")
+        except Exception:
+            pass
+    return {
+        "dataset_id": "D04",
+        "model_ready": ckpt.exists(),
+        "model_version": model_version,
+        "threshold": threshold,
+        "metrics": bundle,
+        "note": "指标来自真实训练/评估；target为D04内部跨域，D05未到位不宣称跨数据集泛化",
+    }
+
+
+@app.get("/api/v1/audio/samples")
+def audio_samples(group: str = "source_test", label: str | None = None,
+                  section: str | None = None, limit: int = 24):
+    """列出可在网页直接试听/推理的真实测试样本（默认 source_test）。"""
+    rows = _audio_manifest()
+    out = []
+    for r in rows:
+        if group == "source_test" and not (r["split"] == "test" and r["domain"] == "source"):
+            continue
+        if group == "target_test" and not (r["split"] == "test" and r["domain"] == "target"):
+            continue
+        if group == "train" and r["split"] != "train":
+            continue
+        if label and r["label"] != label:
+            continue
+        if section and r["section"] != section:
+            continue
+        out.append({
+            "sample_id": r["sample_id"], "label": r["label"],
+            "section": r["section"], "domain": r["domain"],
+        })
+        if len(out) >= limit:
+            break
+    return {"group": group, "count": len(out), "samples": out}
+
+
+def _audio_error(exc, code: str, status: int = 422):
+    logger.warning("audio inference failed: %s %s", code, exc)
+    return JSONResponse(status_code=status,
+                        content={"error_code": code, "detail": str(exc)})
+
+
+@app.post("/api/v1/audio/predict/sample")
+def audio_predict_sample(payload: dict = Body(...)):
+    sample_id = (payload or {}).get("sample_id")
+    if not sample_id:
+        return JSONResponse(status_code=422,
+                            content={"error_code": "MISSING_SAMPLE_ID", "detail": "缺少 sample_id"})
+    try:
+        predictor = get_predictor()
+    except FileNotFoundError as e:
+        return _audio_error(e, "MODEL_NOT_READY", 503)
+    try:
+        return predictor.predict_sample_id(sample_id)
+    except KeyError as e:
+        return _audio_error(e, "SAMPLE_NOT_FOUND", 404)
+    except AudioLoadError as e:
+        return _audio_error(e, "AUDIO_UNREADABLE", 422)
+    except Exception as e:  # 推理异常不应让服务崩溃（A09）
+        return _audio_error(e, "AUDIO_INFERENCE_ERROR", 500)
+
+
+@app.post("/api/v1/audio/predict")
+async def audio_predict_upload(file: UploadFile = File(...)):
+    """上传 wav 推理；空文件/损坏文件返回明确错误码（A08/A09）。"""
+    suffix = Path(file.filename or "upload.wav").suffix or ".wav"
+    tmp_path = None
+    try:
+        data = await file.read()
+        if not data:
+            return JSONResponse(status_code=422, content={
+                "error_code": "AUDIO_EMPTY", "detail": "上传文件为空（A08）"})
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+            tmp.write(data)
+            tmp_path = tmp.name
+        predictor = get_predictor()
+        return predictor.predict_file(tmp_path, sample_id=file.filename)
+    except FileNotFoundError as e:
+        return _audio_error(e, "MODEL_NOT_READY", 503)
+    except AudioLoadError as e:
+        return _audio_error(e, "AUDIO_UNREADABLE", 422)
+    except Exception as e:
+        return _audio_error(e, "AUDIO_INFERENCE_ERROR", 500)
+    finally:
+        if tmp_path:
+            try:
+                Path(tmp_path).unlink(missing_ok=True)
+            except Exception:
+                pass
+
+
+@app.get("/api/v1/audio/visualize")
+def audio_visualize(sample_id: str):
+    """返回某真实样本的 波形+Log-Mel PNG，供项目讲解演示。"""
+    png_path = None
+    try:
+        predictor = get_predictor()
+        path = predictor._resolve_sample(sample_id)
+        wav = fix_length(load_waveform(path, predictor.cfg), predictor.cfg)
+        mel = predictor.fe.log_mel(wav)
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as png:
+            png_path = Path(png.name)
+        audio_viz.plot_waveform_mel(
+            wav.squeeze(0).numpy(), mel.numpy(), png_path, title=sample_id)
+        return Response(content=png_path.read_bytes(), media_type="image/png")
+    except KeyError as e:
+        return _audio_error(e, "SAMPLE_NOT_FOUND", 404)
+    except FileNotFoundError as e:
+        return _audio_error(e, "MODEL_NOT_READY", 503)
+    except Exception as e:
+        return _audio_error(e, "AUDIO_VISUALIZE_ERROR", 500)
+    finally:
+        if png_path is not None:
+            try:
+                png_path.unlink(missing_ok=True)
+            except Exception:
+                pass
 
 
 # --------------------------------------------------------------------------- #

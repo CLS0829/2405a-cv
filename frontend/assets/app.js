@@ -11,6 +11,7 @@
     { href: "review.html", icon: "⌕", label: "误检人工复核" },
     { href: "fusion.html", icon: "⊕", label: "多模态融合" },
     { href: "diagnosis.html", icon: "⚑", label: "智能诊断报告" },
+    { href: "audio.html", icon: "♪", label: "水泵音频检测" },
     { href: "analysis.html", icon: "∿", label: "结果分析" },
     { href: "evaluation.html", icon: "▣", label: "评测 / Badcase" },
   ];
