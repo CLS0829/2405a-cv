@@ -145,3 +145,7 @@ class NoiseWaveformDataset(Dataset):
         mel = self.fe.log_mel(wav).unsqueeze(0)
         y = 1 if r["label"] == "anomaly" else 0
         return mel, y, r["sample_id"], aug
+
+
+if __name__ == "__main__":
+    print(build_cache())

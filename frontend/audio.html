@@ -138,8 +138,10 @@ function renderResult(r){
   const head=document.getElementById("head");
   head.className="au-head "+(abn?"abnormal":"normal");
   document.getElementById("headQ").textContent=abn?"异常 abnormal":"正常 normal";
-  const review=p.needs_review?'<span class="au-tag amber">贴近阈值·建议复核</span>':
-    '<span class="au-tag green">阈值间隔充足</span>';
+  let review;
+  if(p.confidence<0.3) review='<span class="au-tag amber">贴近阈值·建议复核</span>';
+  else if(p.confidence<0.6) review='<span class="au-tag blue">间隔中等·可人工抽查</span>';
+  else review='<span class="au-tag green">阈值间隔充足</span>';
   document.getElementById("headS").innerHTML=
     `sample_id=<b>${QC.esc(r.sample_id)}</b> · ${QC.esc(r.model_version)} · `+
     `${QC.esc(r.augmentation||"clean")} ${review}`;
@@ -255,8 +257,18 @@ async function loadInfo(){
   }
 }
 
-loadSamples();
-loadInfo();
+async function init(){
+  const q=new URLSearchParams(location.search);
+  if(q.get("label")) document.getElementById("label").value=q.get("label");
+  await loadSamples();
+  loadInfo();
+  // ?demo=1 时自动对第一条样本推理，便于演示/截图
+  if(q.get("demo")){
+    const first=document.querySelector(".au-item");
+    if(first) first.click();
+  }
+}
+init();
 </script>
 </body>
 </html>
