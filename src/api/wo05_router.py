@@ -55,25 +55,26 @@ def monitor_services():
     except Exception as e:  # noqa: BLE001
         services.append({"name": "SQLite/业务库", "status": "down", "detail": str(e)})
 
-    # 按 D0x 关键字扫描 models/ 下实际目录，避免目录命名差异导致误报缺权重。
-    for key, label in [("D01", "D01 YOLO"), ("D02", "D02 PatchCore"),
-                       ("D03", "D03 分类"), ("D04", "D04 音频")]:
-        matches = [d for d in (PROJECT_ROOT / "models").glob(f"*{key}*")
-                   if d.is_dir()] if (PROJECT_ROOT / "models").exists() else []
-        weight_files = []
-        for d in matches:
-            weight_files.extend(d.rglob("*.pt"))
-        if weight_files:
-            d0 = matches[0]
+    # 各域真实权重位置，口径与对应推理封装一致；只判断文件是否存在，不加载大模型。
+    # D01 训练产物在 experiments/runs（不入库），D04 音频权重在 models/audio（目录名不含 D04）。
+    weight_patterns = {
+        "D01 YOLO": ["experiments/runs/d01/*/weights/best.pt"],
+        "D02 PatchCore": ["models/D02_MVTec/*/memory_bank.pt"],
+        "D03 分类": ["models/D03_Casting/resnet18-d03-*.pt"],
+        "D04 音频": ["models/audio/*.pt"],
+    }
+    for label, patterns in weight_patterns.items():
+        hits = []
+        for pat in patterns:
+            hits.extend(p for p in PROJECT_ROOT.glob(pat) if p.is_file())
+        hits = sorted(set(hits), key=lambda p: p.stat().st_mtime, reverse=True)
+        if hits:
+            latest = hits[0]
             services.append({
                 "name": label, "status": "weight_present",
-                "path": str(d0.relative_to(PROJECT_ROOT)),
-                "weights": len(weight_files),
+                "path": str(latest.relative_to(PROJECT_ROOT)).replace("\\", "/"),
+                "weights": len(hits),
             })
-        elif matches:
-            services.append({
-                "name": label, "status": "weight_missing",
-                "path": str(matches[0].relative_to(PROJECT_ROOT))})
         else:
             services.append({"name": label, "status": "weight_missing", "path": ""})
     return {"services": services}
