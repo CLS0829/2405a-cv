@@ -69,6 +69,9 @@ from ..fusion import (
     InvalidPairingError,
 )
 from ..fusion.schema import DEFAULT_LOW_CONF_THRESHOLD
+from ..diagnosis import build_report, GATE_VERSION as DIAG_GATE_VERSION
+from ..diagnosis.report_html import render_html as render_diagnosis_html
+from ..diagnosis.gating import AUTO_THRESHOLD as DIAG_AUTO_THRESHOLD, REVIEW_THRESHOLD as DIAG_REVIEW_THRESHOLD
 from .schemas import BatchTaskRequest, PathPredictRequest
 
 logger = get_logger("api")
@@ -1062,6 +1065,56 @@ def fusion_inspect(payload: FusionDecisionRequest):
             status_code=400,
             detail={"code": "FUSION_ERROR", "message": str(e)},
         )
+
+
+# --------------------------------------------------------------------------- #
+# 工单03-4 智能诊断：融合结果 -> 证据化诊断报告（确定性门控，未接 LLM/RAG）
+# --------------------------------------------------------------------------- #
+@app.get("/api/v1/diagnosis/gate-rules")
+def diagnosis_gate_rules():
+    return {
+        "gate_version": DIAG_GATE_VERSION,
+        "auto_threshold": DIAG_AUTO_THRESHOLD,
+        "review_threshold": DIAG_REVIEW_THRESHOLD,
+        "thresholds_calibrated": False,
+        "knowledge_enabled": False,
+        "vlm_enabled": False,
+        "note": "初始阈值需验证集校准；当前无真实RAG来源，不生成虚构工艺根因/标准条款。",
+    }
+
+
+def _diagnose_or_http_error(payload: FusionDecisionRequest):
+    try:
+        fusion_result = fuse_modalities(payload)
+        # 当前未注入 KnowledgeRetriever：无真实知识库时只给检测证据与流程建议。
+        return build_report(fusion_result)
+    except ProductMismatchError as e:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "PRODUCT_MISMATCH", "message": str(e)},
+        )
+    except InvalidPairingError as e:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INVALID_PAIRING", "message": str(e)},
+        )
+    except FusionError as e:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "FUSION_ERROR", "message": str(e)},
+        )
+
+
+@app.post("/api/v1/diagnosis/report")
+def diagnosis_report(payload: FusionDecisionRequest):
+    return _diagnose_or_http_error(payload)
+
+
+@app.post("/api/v1/diagnosis/report/html")
+def diagnosis_report_html(payload: FusionDecisionRequest):
+    report = _diagnose_or_http_error(payload)
+    html_text = render_diagnosis_html(report)
+    return Response(content=html_text, media_type="text/html; charset=utf-8")
 
 
 # --------------------------------------------------------------------------- #

@@ -1,0 +1,67 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>质检诊断报告 RPT-ea66972e77c9</title><style>
+body{font-family:'Microsoft YaHei',Arial,sans-serif;color:#1f2937;margin:32px;line-height:1.7;font-size:13px}
+h1{font-size:22px;margin:0 0 4px} h2{font-size:15px;border-left:4px solid #2563eb;padding-left:9px;margin:22px 0 9px}
+.sub{color:#6b7280;font-size:12px;margin-bottom:16px}
+.banner{border-radius:10px;padding:14px 18px;color:#fff;font-size:18px;font-weight:800;margin:12px 0}
+.banner.OK{background:#15803d}.banner.NG{background:#b91c1c}.banner.REVIEW{background:#b45309}
+table{border-collapse:collapse;width:100%;font-size:12px} th,td{border:1px solid #e5e7eb;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f9fafb}.muted{color:#6b7280}.tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:11px;background:#e0e7ff;color:#3730a3;margin-right:4px}
+.tag.k{background:#dcfce7;color:#15803d}.tag.h{background:#fee2e2;color:#b91c1c}.tag.warn{background:#fef3c7;color:#92400e}
+.item{border:1px solid #e5e7eb;border-left:3px solid #2563eb;border-radius:0 8px 8px 0;padding:8px 11px;margin-bottom:7px;background:#fafbfc}
+.item.process{border-left-color:#d97706;background:#fffbeb}.item.human{border-left-color:#dc2626;background:#fef2f2}
+.warnbox{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:8px;padding:9px 12px;margin-bottom:8px}
+.sign{margin-top:26px;border:1px dashed #9ca3af;border-radius:8px;padding:14px;color:#374151}
+@media print{body{margin:14mm}}
+</style></head><body>
+<h1>工业产品智能质量诊断报告</h1>
+<div class="sub">报告编号 RPT-ea66972e77c9 · 生成时间 2026-12-28T10:37:05 ·
+Schema diagnosis_report.v1.0 · 门控 diagnosis_gate.v1.0</div>
+
+<div class="banner NG">综合质量等级：NG　|　处置动作：review
+　|　建议隔离：isolate</div>
+<p>综合判定 NG：视觉检出缺陷证据（来源 V1）【注意：本结果基于 synthetic 模拟配对，仅用于流程演示，不计入真实多模态效果】 诊断门控：需人工复核。</p>
+<div class="warnbox">⚠ 未接入经审核的知识库（RAG）：报告只陈述检测事实与通用流程建议，具体工艺根因、公差与处置条款需负责人确认或接入真实文档检索，未引用任何虚构标准。</div>
+
+<h2>一、产品与批次信息</h2><table><tbody><tr><th>product_id</th><td>P-001</td></tr><tr><th>inspection_id</th><td>INS-SAMPLE-001</td></tr></tbody></table>
+
+<h2>二、检测总览</h2>
+<table><tbody>
+<tr><th>综合置信度</th><td>0.9</td>
+<th>是否需人工复核</th><td>True</td></tr>
+<tr><th>知识检索(RAG)</th><td>False</td>
+<th>视觉语言模型(VLM)</th><td>False</td></tr>
+</tbody></table>
+
+<h2>三、视觉检测发现</h2><div class="item">来源 V1：状态 NG，缺陷数 1（short×1）。—</div>
+
+<h2>四、尺寸测量发现</h2>
+<table><thead><tr><th>项目</th><th>实测(mm)</th><th>公差区间</th><th>状态</th><th>偏差</th></tr></thead>
+<tbody></tbody></table>
+<p class="muted">无测量项。</p>
+
+<h2>五、音频检测发现</h2><div class="item">来源 A1：状态 OK，异常分 —（anomaly_score 为异常距离/重构误差，不是分类置信度。）。</div>
+
+<h2>六、多模态融合结果</h2>
+<p>融合状态：<b>NG</b>；
+冲突：True；规则版本：fusion_rules.v1.0</p>
+<ol><li>R01 关联校验通过 inspection=INS-SAMPLE-001 product=P-001 pairing=synthetic</li><li>R02 视觉高置信 NG 且带检测/分类证据 -&gt; 硬 NG 候选</li><li>R06 视觉NG × 音频OK，视觉证据优先 -&gt; NG（冲突留痕）</li><li>最终：存在可拦截的确定性异常证据 -&gt; NG</li><li>同时存在冲突/低置信/缺失，建议人工复核，但不解除 NG 拦截</li></ol>
+
+<h2>七、质量门控与降级原因</h2><ol><li>存在跨模态结论冲突（如视觉正常但音频异常），需人工/复采确认。</li><li>根因/工艺建议缺少真实 RAG 知识来源，仅能给通用流程建议或转人工确认。</li><li>虽然置信度达到自动建议线，但存在需人工确认的规则条件，降级为复核。</li></ol>
+
+<h2>八、可能原因与检测证据</h2><div class="item ">视觉模型在 V1 检出缺陷：short×1。这是检测到的外观现象，不等同于已确认的工艺根因。<div style="margin-top:5px"><span class="tag">确定性规则</span><span class="tag">EV-VIS</span></div></div><div class="item process">视觉异常与音频正常冲突；保留视觉缺陷原始证据，按视觉硬证据优先拦截并记录冲突（R06/M03）<div style="margin-top:5px"><span class="tag">确定性规则</span><span class="tag">EV-VIS</span><span class="tag">EV-MEAS</span><span class="tag">EV-AUD</span><span class="tag">EV-FUSION</span><span class="tag h">需人工确认</span></div></div>
+
+<h2>九、处置建议</h2><div class="item"><b>[urgent]</b> 先对该产品做隔离/挂起，禁止流入合格区，再安排复判与返修确认。<div style="margin-top:5px"><span class="tag">rule</span><span class="tag">EV-FUSION</span><span class="tag h">人工执行</span></div></div>
+
+<h2>十、证据来源、知识引用与人工复核</h2>
+<table><thead><tr><th>ID</th><th>类型</th><th>来源</th><th>摘要/定位</th></tr></thead>
+<tbody><tr><td>EV-VIS</td><td>detection</td><td>V1</td><td>视觉状态 NG，模型 未知</td></tr><tr><td>EV-MEAS</td><td>measurement</td><td>M1</td><td>尺寸测量状态 OK，模型 未知</td></tr><tr><td>EV-AUD</td><td>audio</td><td>A1</td><td>音频状态 OK，模型 未知</td></tr><tr><td>EV-FUSION</td><td>fusion</td><td>fusion_rules.v1.0</td><td>R06 视觉NG × 音频OK，视觉证据优先 -&gt; NG（冲突留痕）；最终：存在可拦截的确定性异常证据 -&gt; NG；同时存在冲突/低置信/缺失，建议人工复核，但不解除 NG 拦截</td></tr></tbody></table>
+<div class="sign">
+<b>人工复核意见（AI 不代签）：</b>
+<p>复核结论：□ 维持系统判定　□ 改判：________　□ 转计量/返修/复检</p>
+<p>意见：________________________________________________________________</p>
+<p>复核人：____________　日期：____________　签字：____________</p>
+<p class="muted">本报告由确定性规则与真实检测证据生成；未接入经审核 RAG/VLM 时不含自动生成的工艺根因与标准条款。
+阈值为初始值，需以验证集校准；synthetic 配对与未标定测量不得作为真实效果/超差结论。</p>
+</div>
+</body></html>
