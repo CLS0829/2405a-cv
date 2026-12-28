@@ -29,6 +29,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from src.api import main  # noqa: E402
 from src.schemas.visual_contract import (  # noqa: E402
     make_measurement,
+    visual_from_d01,
     visual_from_d02,
     visual_from_d03,
 )
@@ -110,6 +111,46 @@ def test_d03_ok_mapping_has_empty_defects():
     assert r.defects == []
 
 
+def test_d01_detections_map_to_bbox_defects_and_ng():
+    out = {
+        "model_version": "yolov8n-d01-test", "conf_thr": 0.25,
+        "latency_ms": 12.3, "count": 2,
+        "detections": [
+            {"class_name": "short", "confidence": 0.91,
+             "bbox": {"x1": 1.0, "y1": 2.0, "x2": 30.5, "y2": 40.2}},
+            {"class_name": "pin-hole", "confidence": 0.44,
+             "bbox": [10, 10, 20, 20]},
+        ],
+    }
+    r = visual_from_d01(out, sample_id="12000593")
+    d = r.model_dump() if hasattr(r, "model_dump") else r.dict()
+
+    assert d["sample_id"] == "12000593"
+    assert d["dataset_id"] == "D01"
+    assert d["inspection_result"]["status"] == "NG"
+    assert d["anomaly_score"] is None  # 不用最高置信度伪造异常距离分
+    assert d["classification"] is None
+    assert d["threshold"] == pytest.approx(0.25)
+    assert d["latency_ms"] == pytest.approx(12.3)
+    assert len(d["defects"]) == 2
+    first = d["defects"][0]
+    assert first["class_name"] == "short"
+    assert first["confidence"] == pytest.approx(0.91)
+    # 字典 bbox 与数组 bbox 都统一成 [x1,y1,x2,y2] 列表。
+    assert first["bbox"] == [1.0, 2.0, 30.5, 40.2]
+    assert d["defects"][1]["bbox"] == [10.0, 10.0, 20.0, 20.0]
+    assert d["message"]  # NG 也给出可读判定说明
+
+
+def test_d01_zero_boxes_is_ok_with_miss_risk_message():
+    r = visual_from_d01({"conf_thr": 0.25, "count": 0, "detections": []})
+    d = r.model_dump() if hasattr(r, "model_dump") else r.dict()
+    assert d["inspection_result"]["status"] == "OK"
+    assert d["defects"] == []
+    # 未检出不能被表述成“绝对合格”：message 必须提示漏检/人工复核。
+    assert "漏检" in d["message"] or "人工" in d["message"]
+
+
 def test_measurement_tolerance_and_missing_value_not_fabricated():
     ok = make_measurement("length", 10.02, 10.0, 9.90, 10.10)
     ng = make_measurement("diameter", 10.20, 10.0, 9.90, 10.10)
@@ -159,8 +200,23 @@ def client(monkeypatch):
         def predict_path(self, p):
             return self.predict_pil(None)
 
+    class _FakeD01:
+        def predict_pil(self, img, conf=0.25, iou=0.7):
+            return {
+                "model_version": "yolov8n-d01-test", "dataset_id": "D01",
+                "task_type": "object_detection", "conf_thr": conf,
+                "latency_ms": 8.0, "count": 1,
+                "detections": [{
+                    "class_name": "short", "confidence": 0.9,
+                    "bbox": {"x1": 1.0, "y1": 2.0, "x2": 3.0, "y2": 4.0},
+                }],
+                # 大图 data URL 不应进入统一响应/追溯库（桩里放个标记验证被剥离）。
+                "annotated_data_url": "data:image/jpeg;base64,SHOULD_NOT_PERSIST",
+            }
+
     monkeypatch.setattr(main, "_get_d02_predictor", lambda mv=None: _FakeD02())
     monkeypatch.setattr(main, "_get_predictor", lambda mv=None: _FakeD03())
+    monkeypatch.setattr(main, "_get_d01_detector", lambda: _FakeD01())
     monkeypatch.setattr(
         main, "_save_d02_heatmap",
         lambda img, am: ("badcases/test/x.png", "/art/badcases/test/x.png"))
@@ -210,14 +266,57 @@ def test_v12_corrupt_image_returns_4xx_and_service_alive(client):
     assert client.get("/api/health").status_code == 200
 
 
-def test_d01_unified_returns_501_not_fake(client):
+def test_api_d01_unified_inspect(client):
     r = client.post(
         "/api/v1/vision/inspect",
         params={"dataset_id": "D01"},
+        files={"file": ("pcb.png", _png_bytes(), "image/png")},
+        data={"conf": "0.25"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert CORE_KEYS.issubset(body.keys())
+    assert body["dataset_id"] == "D01"
+    assert body["inspection_result"]["status"] == "NG"
+    assert body["anomaly_score"] is None
+    assert len(body["defects"]) == 1
+    assert body["defects"][0]["class_name"] == "short"
+    assert body["defects"][0]["bbox"] == [1.0, 2.0, 3.0, 4.0]
+    # 统一契约不携带 base64 画框图。
+    assert "annotated_data_url" not in body
+
+
+def test_api_d01_unified_rejects_bad_conf(client):
+    r = client.post(
+        "/api/v1/vision/inspect",
+        params={"dataset_id": "D01"},
+        files={"file": ("pcb.png", _png_bytes(), "image/png")},
+        data={"conf": "9.9"},
+    )
+    assert r.status_code == 400
+
+
+def test_api_d01_path_unified_inspect(client, tmp_path):
+    img_path = tmp_path / "pcb.png"
+    Image.new("RGB", (32, 32), (20, 20, 20)).save(img_path)
+    r = client.post("/api/v1/vision/inspect/path", json={
+        "dataset_id": "D01", "input_path": str(img_path), "case_id": "D01C1"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["sample_id"] == "D01C1"
+    assert body["dataset_id"] == "D01"
+    assert body["defects"][0]["bbox"] == [1.0, 2.0, 3.0, 4.0]
+
+
+def test_unconnected_dataset_still_returns_501_not_fake(client):
+    # D04 音频等尚未接入的数据集：明确 501，绝不返回 Mock 检测/异常结果。
+    r = client.post(
+        "/api/v1/vision/inspect",
+        params={"dataset_id": "D04"},
         files={"file": ("x.png", _png_bytes(), "image/png")},
     )
     assert r.status_code == 501
-    assert "error" in r.json()
+    assert r.json()["error"]["code"] == "NOT_IMPLEMENTED"
 
 
 def test_api_d03_path_unified_inspect(client, tmp_path):

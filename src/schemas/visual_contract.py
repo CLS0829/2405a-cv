@@ -263,3 +263,74 @@ def visual_from_d03(output: Dict[str, Any],
         heatmap_url=output.get("heatmap_url"),
         latency_ms=_f(output.get("latency_ms")),
     )
+
+
+def _bbox_to_list(bbox: Any) -> Optional[List[float]]:
+    """D01 预测框可能是 {x1,y1,x2,y2} 字典或长度 4 的数组，统一成 [x1,y1,x2,y2]。"""
+    if isinstance(bbox, dict):
+        try:
+            return [_f(bbox["x1"]), _f(bbox["y1"]),
+                    _f(bbox["x2"]), _f(bbox["y2"])]
+        except (KeyError, TypeError):
+            return None
+    if isinstance(bbox, (list, tuple)) and len(bbox) == 4:
+        vals = [_f(x) for x in bbox]
+        return vals if all(v is not None for v in vals) else None
+    return None
+
+
+def visual_from_d01(output: Dict[str, Any],
+                    sample_id: Optional[str] = None,
+                    measurements: Optional[List[Measurement]] = None
+                    ) -> VisualInspectionResponse:
+    """D01 DeepPCB 目标检测输出 -> 统一契约。
+
+    - 每个检测框映射为一条带像素 bbox 的 Defect（区别于 D02 热力图/D03 图像级分类）；
+    - 该模型没有单一图像异常距离分，anomaly_score=None，不拿最高置信度冒充；
+    - 检出 >=1 框记 NG；当前 conf 阈值下 0 框记 OK，但在 message 明确这是模型工作点
+      判定、存在漏检可能，不替代人工复核（不把“未检出”宣称为“绝对合格”）。
+    """
+    raw_detections = output.get("detections") or []
+    defects: List[Defect] = []
+    for d in raw_detections:
+        if not isinstance(d, dict):
+            continue
+        defects.append(Defect(
+            class_name=str(d.get("class_name", "unknown")),
+            confidence=_f(d.get("confidence")),
+            bbox=_bbox_to_list(d.get("bbox")),
+        ))
+
+    count = output.get("count")
+    try:
+        count = int(count) if count is not None else len(defects)
+    except (TypeError, ValueError):
+        count = len(defects)
+
+    threshold = _f(output.get("conf_thr"))
+    if count > 0:
+        status = STATUS_NG
+        thr_txt = f"（conf={threshold:g}）" if threshold is not None else ""
+        message = f"模型检出 {count} 个缺陷框{thr_txt}，判为 NG；框坐标为原图像素坐标。"
+    else:
+        status = STATUS_OK
+        thr_txt = f"当前 conf 阈值 {threshold:g} 下" if threshold is not None else "当前阈值下"
+        message = (f"{thr_txt}未检出缺陷框，按模型工作点记为 OK；"
+                   "检测存在漏检可能，该结论不替代人工复核与 Golden 验收。")
+
+    return VisualInspectionResponse(
+        sample_id=_sample_id(output, sample_id),
+        dataset_id="D01",
+        model_version=output.get("model_version"),
+        inspection_result=InspectionResult(status=status),
+        defects=defects,
+        # 检测模型输出的是框与类别概率，不是异常距离分；不与 D02 anomaly_score 混用。
+        anomaly_score=None,
+        measurements=list(measurements or []),
+        classification=None,
+        category=None,
+        threshold=threshold,
+        heatmap_url=None,
+        latency_ms=_f(output.get("latency_ms")),
+        message=message,
+    )

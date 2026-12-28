@@ -63,8 +63,11 @@ Content-Type: multipart/form-data
 file=<图片>
 ```
 
-- `dataset_id`：当前支持 `D02`、`D03`；`D01/D04` 返回 `501` 结构化错误，不返回 Mock。
+- `dataset_id`：当前支持 `D01`、`D02`、`D03`；`D04/D05`（音频，数据未到位）返回 `501` 结构化错误，不返回 Mock。
 - D02 必须带 `category=bottle|screw`（非法类别返回 422）。
+- D01 检测可选表单字段 `conf`（默认 0.25，越界返回 400）：每个检测框映射为带像素 `bbox` 的 `defects`，
+  检出 ≥1 框判 `NG`；0 框按模型工作点记 `OK`，并在 `message` 明确“未检出≠绝对合格、存在漏检、需人工复核”。
+  D01 没有单一图像异常距离分，`anomaly_score=null`，也不拿最高置信度冒充。
 - 可选 `model_version`、`sample_id`。
 
 curl 示例：
@@ -72,7 +75,36 @@ curl 示例：
 ```bash
 curl -X POST "http://127.0.0.1:8000/api/v1/vision/inspect?dataset_id=D03" \
   -F "file=@cast.png"
+
+# D01 目标检测（conf 为可选表单字段）
+curl -X POST "http://127.0.0.1:8000/api/v1/vision/inspect?dataset_id=D01" \
+  -F "conf=0.25" -F "file=@20085291_test.jpg"
 ```
+
+D01 真实返回示例（2026-12-28，锁定 test 样例 20085291，与专用 `/api/d01/detect/sample` 同权重同结果）：
+
+```json
+{
+  "sample_id": "20085291_test.jpg",
+  "dataset_id": "D01",
+  "task_type": "visual_inspection",
+  "model_version": "yolov8n-d01-v0.1.0",
+  "inspection_result": {"status": "NG"},
+  "defects": [
+    {"class_name": "short", "confidence": 0.8701,
+     "bbox": [202.8, 267.2, 251.7, 293.3]}
+  ],
+  "anomaly_score": null,
+  "measurements": [],
+  "classification": null,
+  "threshold": 0.25,
+  "message": "模型检出 9 个缺陷框（conf=0.25），判为 NG；框坐标为原图像素坐标。"
+}
+```
+
+> 追溯落库：统一端点会把结构化 `output` 写入 predictions 表；D01 的 base64 画框图
+> （`annotated_data_url`，约百 KB/张）仅用于专用接口即时显示，在统一端点落库前剥离，
+> 统一响应本身也不携带该字段，避免追溯库快速膨胀。
 
 ### 3.2 按服务器路径推理
 
@@ -103,8 +135,9 @@ POST /api/v1/vision/inspect/path
 | V06 D03 OK/NG 分类 | `test_d03_ng/ok_*`、`test_api_d03_unified_inspect` |
 | V07 NG 召回/F1 | 属批量评测指标，由 `evaluate_d03` 与 test_clean 报告保证（基线 Recall_NG=0.9934、F1_NG=0.9967），非单图接口测试 |
 | V12 损坏输入不崩溃 | `test_v12_corrupt_image_returns_4xx_and_service_alive` |
-| 未接入能力不造假 | `test_d01_unified_returns_501_not_fake` |
-| 路径服务化 | `test_api_d03_path_unified_inspect` |
+| D01 检测框统一契约（NG/bbox/0框提示/conf 校验/路径） | `test_d01_detections_map_to_bbox_defects_and_ng`、`test_d01_zero_boxes_is_ok_with_miss_risk_message`、`test_api_d01_unified_inspect`、`test_api_d01_unified_rejects_bad_conf`、`test_api_d01_path_unified_inspect` |
+| 未接入能力不造假（D04 音频 501） | `test_unconnected_dataset_still_returns_501_not_fake` |
+| 路径服务化 | `test_api_d03_path_unified_inspect`、`test_api_d01_path_unified_inspect` |
 
 > 说明：`measurements` 的公差判定只是数据契约逻辑；工单03-1 任务④要求的相机标定、
 > 亚像素边缘、几何测量与真实/synthetic 精度验证在 #23 中实现，二者不能混为“已具备测量精度”。
@@ -119,3 +152,9 @@ D:\Miniconda3\envs\yolo\python.exe -m pytest -q
 ```
 
 2026-12-25 实测：新增文件 `11 passed`；全量 `41 passed`（含工单02 既有 30 项）。
+
+2026-12-28 更新：D01 目标检测并入统一契约（`visual_from_d01` + 上传/路径两端点 +
+`conf` 校验 + 模型缺失 404 + 落库前剥离 base64 图），新增/改写 6 条契约用例，
+`tests/test_visual_contract.py` 共 16 条；全量 **115 passed**。真实 HTTP 冒烟
+`POST /api/v1/vision/inspect?dataset_id=D01` 对 20085291 返回 NG/9 框，首框
+`short 0.8701 [202.8,267.2,251.7,293.3]`，与专用 D01 接口一致。

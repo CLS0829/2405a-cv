@@ -43,6 +43,7 @@ from ..vision.predict_d01 import (D01Detector, D01ModelNotFound,
                                   MODEL_VERSION as D01_MODEL_VERSION)
 from ..schemas.visual_contract import (
     VisualInspectionResponse,
+    visual_from_d01,
     visual_from_d02,
     visual_from_d03,
 )
@@ -639,14 +640,15 @@ async def unified_vision_inspect(
     category: Optional[str] = None,
     model_version: Optional[str] = None,
     sample_id: Optional[str] = None,
+    conf: float = Form(0.25),
     file: UploadFile = File(...),
 ):
     """上传单张图片，返回工单03-1 统一视觉契约 JSON。"""
-    if dataset_id not in ("D02", "D03"):
-        # D01 检测模型未接入：明确 501，绝不返回 Mock 检测框。
+    if dataset_id not in ("D01", "D02", "D03"):
+        # 未接入数据集：明确 501，绝不返回 Mock 结果。
         return _vision_error(
             501, "NOT_IMPLEMENTED",
-            f"{dataset_id} 统一视觉接口当前支持 D02/D03；D01 待数据与检测模型接入。")
+            f"{dataset_id} 统一视觉接口当前支持 D01/D02/D03。")
 
     raw = await file.read()
     try:
@@ -667,17 +669,26 @@ async def unified_vision_inspect(
             output["heatmap_path"] = heat_rel
             output["heatmap_url"] = heat_url
             response = visual_from_d02(output, sample_id=sample_id or file.filename)
+        elif dataset_id == "D01":
+            _validate_d01_conf(conf)
+            # 复用专用 D01 预测器（真实 YOLOv8n，懒加载单例）。
+            output = _d01_detect_pil(rgb, conf)
+            response = visual_from_d01(output, sample_id=sample_id or file.filename)
         else:
             output = _get_predictor(model_version).predict_pil(rgb)
             response = visual_from_d03(output, sample_id=sample_id or file.filename)
 
+        # D01 的 base64 画框图仅用于即时响应，不写入预测追溯库（避免库快速膨胀）；
+        # 统一契约 response 本身也不含该字段，先剥离再落库不影响返回。
+        if dataset_id == "D01":
+            output.pop("annotated_data_url", None)
         output["input_path"] = file.filename
         gt = _lookup_ground_truth(dataset_id, sample_id, file.filename)
         _record_prediction(dataset_id, sample_id, file.filename, output, ground_truth=gt)
         return response
     except HTTPException:
         raise
-    except (ModelNotFoundError, D02ModelNotFound) as e:
+    except (ModelNotFoundError, D02ModelNotFound, D01ModelNotFound) as e:
         logger.warning("统一视觉接口模型缺失: %s", e)
         return _vision_error(404, "MODEL_NOT_FOUND", str(e))
     except Exception as e:
@@ -688,10 +699,10 @@ async def unified_vision_inspect(
 @app.post("/api/v1/vision/inspect/path", response_model=VisualInspectionResponse)
 def unified_vision_inspect_path(req: PathPredictRequest):
     """按服务器本地路径推理，返回统一契约（批量复现/演示用）。"""
-    if req.dataset_id not in ("D02", "D03"):
+    if req.dataset_id not in ("D01", "D02", "D03"):
         return _vision_error(
             501, "NOT_IMPLEMENTED",
-            f"{req.dataset_id} 统一视觉接口当前支持 D02/D03。")
+            f"{req.dataset_id} 统一视觉接口当前支持 D01/D02/D03。")
     try:
         if req.dataset_id == "D02":
             cat = _validate_d02_category(req.category)
@@ -707,6 +718,15 @@ def unified_vision_inspect_path(req: PathPredictRequest):
             output["heatmap_url"] = heat_url
             output["input_path"] = req.input_path
             response = visual_from_d02(output, sample_id=req.case_id)
+        elif req.dataset_id == "D01":
+            image_path = Path(req.input_path)
+            if not image_path.exists():
+                raise FileNotFoundError(f"输入图片不存在: {image_path}")
+            with Image.open(image_path) as im:
+                rgb = im.convert("RGB")
+            output = _get_d01_detector().predict_pil(rgb, conf=0.25)
+            response = visual_from_d01(output, sample_id=req.case_id)
+            output.pop("annotated_data_url", None)
         else:
             output = _get_predictor(None).predict_path(req.input_path)
             response = visual_from_d03(output, sample_id=req.case_id)
@@ -717,7 +737,7 @@ def unified_vision_inspect_path(req: PathPredictRequest):
         return response
     except HTTPException:
         raise
-    except (ModelNotFoundError, D02ModelNotFound) as e:
+    except (ModelNotFoundError, D02ModelNotFound, D01ModelNotFound) as e:
         return _vision_error(404, "MODEL_NOT_FOUND", str(e))
     except FileNotFoundError as e:
         return _vision_error(400, "FILE_NOT_FOUND", str(e))
