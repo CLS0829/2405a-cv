@@ -1,0 +1,38 @@
+{
+  "note": "真实音频+缺失视觉/尺寸的端到端联调；非真实多模态配对效果评估",
+  "model_version": "audio_ae_v1.0",
+  "threshold": 0.33535563528537754,
+  "cases": [
+    {
+      "sample_id": "section_00_source_test_normal_0000",
+      "audio_status": "normal",
+      "anomaly_score": 0.1908,
+      "fusion_quality_status": "REVIEW",
+      "review_required": true,
+      "conflict_detected": false,
+      "fusion_review_reasons": [
+        "visual 该模态被标记为不可用，不能按合格处理（M07）",
+        "measurement 该模态被标记为不可用，不能按合格处理（M07）"
+      ],
+      "diagnosis_action": "review",
+      "diagnosis_review_required": true,
+      "html_report": "C:\\Users\\caolisheng\\Desktop\\工单\\工单02\\reports\\e2e\\wo03_audio_e2e_section_00_source_test_normal_00.html"
+    },
+    {
+      "sample_id": "section_00_source_test_anomaly_0000",
+      "audio_status": "normal",
+      "anomaly_score": 0.3274,
+      "fusion_quality_status": "REVIEW",
+      "review_required": true,
+      "conflict_detected": false,
+      "fusion_review_reasons": [
+        "audio 置信度 0.35 低于门控 0.60，低置信结论转人工复核（M06）",
+        "visual 该模态被标记为不可用，不能按合格处理（M07）",
+        "measurement 该模态被标记为不可用，不能按合格处理（M07）"
+      ],
+      "diagnosis_action": "force_human",
+      "diagnosis_review_required": true,
+      "html_report": "C:\\Users\\caolisheng\\Desktop\\工单\\工单02\\reports\\e2e\\wo03_audio_e2e_section_00_source_test_anomaly_0.html"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>质检诊断报告 RPT-15c5fcea9db9</title><style>
+body{font-family:'Microsoft YaHei',Arial,sans-serif;color:#1f2937;margin:32px;line-height:1.7;font-size:13px}
+h1{font-size:22px;margin:0 0 4px} h2{font-size:15px;border-left:4px solid #2563eb;padding-left:9px;margin:22px 0 9px}
+.sub{color:#6b7280;font-size:12px;margin-bottom:16px}
+.banner{border-radius:10px;padding:14px 18px;color:#fff;font-size:18px;font-weight:800;margin:12px 0}
+.banner.OK{background:#15803d}.banner.NG{background:#b91c1c}.banner.REVIEW{background:#b45309}
+table{border-collapse:collapse;width:100%;font-size:12px} th,td{border:1px solid #e5e7eb;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f9fafb}.muted{color:#6b7280}.tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:11px;background:#e0e7ff;color:#3730a3;margin-right:4px}
+.tag.k{background:#dcfce7;color:#15803d}.tag.h{background:#fee2e2;color:#b91c1c}.tag.warn{background:#fef3c7;color:#92400e}
+.item{border:1px solid #e5e7eb;border-left:3px solid #2563eb;border-radius:0 8px 8px 0;padding:8px 11px;margin-bottom:7px;background:#fafbfc}
+.item.process{border-left-color:#d97706;background:#fffbeb}.item.human{border-left-color:#dc2626;background:#fef2f2}
+.warnbox{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:8px;padding:9px 12px;margin-bottom:8px}
+.sign{margin-top:26px;border:1px dashed #9ca3af;border-radius:8px;padding:14px;color:#374151}
+@media print{body{margin:14mm}}
+</style></head><body>
+<h1>工业产品智能质量诊断报告</h1>
+<div class="sub">报告编号 RPT-15c5fcea9db9 · 生成时间 2026-12-28T11:16:51 ·
+Schema diagnosis_report.v1.0 · 门控 diagnosis_gate.v1.0</div>
+
+<div class="banner REVIEW">综合质量等级：REVIEW　|　处置动作：force_human
+</div>
+<p>综合判定待人工复核：audio 置信度 0.35 低于门控 0.60，低置信结论转人工复核（M06）【注意：本结果基于 synthetic 模拟配对，仅用于流程演示，不计入真实多模态效果】 诊断门控：强制人工，不出确定性根因结论。 缺失模态：视觉、尺寸测量。</p>
+
+
+<h2>一、产品与批次信息</h2><table><tbody><tr><th>product_id</th><td>NO-REAL-PAIR-PENDING-D03</td></tr><tr><th>inspection_id</th><td>E2E-section_00_source_test_a</td></tr></tbody></table>
+
+<h2>二、检测总览</h2>
+<table><tbody>
+<tr><th>综合置信度</th><td>0.3451</td>
+<th>是否需人工复核</th><td>True</td></tr>
+<tr><th>知识检索(RAG)</th><td>False</td>
+<th>视觉语言模型(VLM)</th><td>False</td></tr>
+</tbody></table>
+
+<h2>三、视觉检测发现</h2><p class="muted">无视觉结果。</p>
+
+<h2>四、尺寸测量发现</h2>
+<table><thead><tr><th>项目</th><th>实测(mm)</th><th>公差区间</th><th>状态</th><th>偏差</th></tr></thead>
+<tbody></tbody></table>
+<p class="muted">无测量项。</p>
+
+<h2>五、音频检测发现</h2><div class="item">来源 AUD::section_00_source_test_anomaly_0000：状态 OK，异常分 0.3274（anomaly_score 为异常距离/重构误差，不是分类置信度。）。</div>
+
+<h2>六、多模态融合结果</h2>
+<p>融合状态：<b>REVIEW</b>；
+冲突：False；规则版本：fusion_rules.v1.0</p>
+<ol><li>R01 关联校验通过 inspection=E2E-section_00_source_test_a product=NO-REAL-PAIR-PENDING-D03 pairing=synthetic</li><li>R08 visual 缺失/不可判定</li><li>R08 measurement 缺失/不可判定</li><li>R07 audio 低置信 conf=0.35 -&gt; REVIEW 候选</li><li>R08 完整模态模式：visual,measurement 缺失/不可判定，无硬 NG 时不得判 OK</li><li>最终：存在冲突/低置信/缺失/未标定异常等待决项 -&gt; REVIEW</li></ol>
+
+<h2>七、质量门控与降级原因</h2><ol><li>综合置信度 0.35 低于复核线 0.60，强制人工。</li><li>关键模态缺失或不可判定：视觉、尺寸测量，不能按全检合格放行。</li><li>融合层已给出 REVIEW 待复核结论，诊断层不得自动改判为合格。</li></ol>
+
+<h2>八、可能原因与检测证据</h2><div class="item process">缺失/不可判定模态：视觉、尺寸测量，需补采或转单模态降级流程。<div style="margin-top:5px"><span class="tag">确定性规则</span><span class="tag">EV-VIS</span><span class="tag">EV-MEAS</span><span class="tag h">需人工确认</span></div></div>
+
+<h2>九、处置建议</h2><div class="item"><b>[high]</b> 补齐缺失模态数据后重新融合；无法补采时由人工确认是否接受单模态判定。<div style="margin-top:5px"><span class="tag">rule</span><span class="tag h">人工执行</span></div></div>
+
+<h2>十、证据来源、知识引用与人工复核</h2>
+<table><thead><tr><th>ID</th><th>类型</th><th>来源</th><th>摘要/定位</th></tr></thead>
+<tbody><tr><td>EV-VIS</td><td>detection</td><td>VIS-MISSING</td><td>视觉模态缺失或不可判定</td></tr><tr><td>EV-MEAS</td><td>measurement</td><td>MEAS-MISSING</td><td>尺寸测量模态缺失或不可判定</td></tr><tr><td>EV-AUD</td><td>audio</td><td>AUD::section_00_source_test_anomaly_0000</td><td>音频状态 OK，模型 audio_ae_v1.0</td></tr><tr><td>EV-FUSION</td><td>fusion</td><td>fusion_rules.v1.0</td><td>R07 audio 低置信 conf=0.35 -&gt; REVIEW 候选；R08 完整模态模式：visual,measurement 缺失/不可判定，无硬 NG 时不得判 OK；最终：存在冲突/低置信/缺失/未标定异常等待决项 -&gt; REVIEW</td></tr></tbody></table>
+<div class="sign">
+<b>人工复核意见（AI 不代签）：</b>
+<p>复核结论：□ 维持系统判定　□ 改判：________　□ 转计量/返修/复检</p>
+<p>意见：________________________________________________________________</p>
+<p>复核人：____________　日期：____________　签字：____________</p>
+<p class="muted">本报告由确定性规则与真实检测证据生成；未接入经审核 RAG/VLM 时不含自动生成的工艺根因与标准条款。
+阈值为初始值，需以验证集校准；synthetic 配对与未标定测量不得作为真实效果/超差结论。</p>
+</div>
+</body></html>
