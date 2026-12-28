@@ -19,6 +19,7 @@ from .gating import evaluate_handling, confidence_action
 from .safety import (
     scan_external_text, scan_mapping, wrap_untrusted, InjectionEvent,
 )
+from .engine import build_report, KnowledgeHit
 
 __all__ = [
     "SCHEMA_VERSION", "GATE_VERSION",
@@ -26,4 +27,5 @@ __all__ = [
     "EvidenceRef", "CauseItem", "SuggestionItem", "DiagnosisReport",
     "evaluate_handling", "confidence_action",
     "scan_external_text", "scan_mapping", "wrap_untrusted", "InjectionEvent",
+    "build_report", "KnowledgeHit",
 ]
