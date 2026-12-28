@@ -1,0 +1,58 @@
+{
+  "dataset_id": "D01",
+  "model": "yolov8n",
+  "version": "v0.2.0-e4-960",
+  "created_at": "2026-12-28T08:14:24",
+  "evaluated_at": "2026-12-28T08:14:24",
+  "eval_only": true,
+  "run_dir": "C:/Users/caolisheng/Desktop/工单/工单02/experiments/runs/d01/yolov8n-d01-v0.2.0-e4-960_20261226_110356",
+  "best_pt": "C:/Users/caolisheng/Desktop/工单/工单02/experiments/runs/d01/yolov8n-d01-v0.2.0-e4-960_20261226_110356/weights/best.pt",
+  "train_args": {
+    "eval_only": true,
+    "source_args_yaml": "C:/Users/caolisheng/Desktop/工单/工单02/experiments/runs/d01/yolov8n-d01-v0.2.0-e4-960_20261226_110356/args.yaml",
+    "imgsz": 960,
+    "batch": 8,
+    "device": "0",
+    "seed": 42,
+    "epochs_completed": 100
+  },
+  "split": {
+    "train": 900,
+    "val": 100,
+    "test": 500
+  },
+  "test_evaluated_once_after_training": true,
+  "note": "best/早停仅用 train+val；test 为锁定一次性评估。该权重训练已于 2026-12-26 完成，首次 test 终评因进程中断未持久化，2026-12-28 用同一 best.pt 补评一次，未依据 test 调整任何参数。",
+  "test_metrics": {
+    "precision": 0.9557647592382832,
+    "recall": 0.9515039265044077,
+    "mAP50": 0.9676028206265205,
+    "mAP50_95": 0.7579861125793212,
+    "per_class": {
+      "open": {
+        "ap50": 0.9821129774681838,
+        "ap50_95": 0.6834365304218131
+      },
+      "short": {
+        "ap50": 0.9358604034297399,
+        "ap50_95": 0.6607541668838819
+      },
+      "mousebite": {
+        "ap50": 0.9760310609144796,
+        "ap50_95": 0.7597864576602283
+      },
+      "spur": {
+        "ap50": 0.9755232158207144,
+        "ap50_95": 0.7485903582202591
+      },
+      "copper": {
+        "ap50": 0.9861188771424064,
+        "ap50_95": 0.8798979364770801
+      },
+      "pin-hole": {
+        "ap50": 0.9499703889835983,
+        "ap50_95": 0.8154512258126655
+      }
+    }
+  }
+}
