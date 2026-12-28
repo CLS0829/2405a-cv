@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import List, Union
 
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 
 from ..common.config import load_config, resolve_project_path
 from ..common.paths import PROJECT_ROOT
@@ -71,11 +71,20 @@ class D03Predictor:
         return wp, info.get("model_version", "unknown")
 
     @torch.no_grad()
-    def predict_pil(self, image: Image.Image) -> dict:
-        x = self.transform(image.convert("RGB")).unsqueeze(0).to(self.device)
-        t0 = time.time()
+    def _softmax_probs(self, rgb_image: Image.Image):
+        x = self.transform(rgb_image).unsqueeze(0).to(self.device)
         logits = self.model(x)
-        probs = torch.softmax(logits, dim=1)[0].cpu().numpy()
+        return torch.softmax(logits, dim=1)[0].cpu().numpy()
+
+    @torch.no_grad()
+    def predict_pil(self, image: Image.Image, tta: bool = False) -> dict:
+        rgb = image.convert("RGB")
+        t0 = time.time()
+        probs = self._softmax_probs(rgb)
+        if tta:
+            # 工单05 推理优化：原图 + 水平翻转两视图概率平均，不改变权重。
+            flip_probs = self._softmax_probs(ImageOps.mirror(rgb))
+            probs = (probs + flip_probs) / 2.0
         latency_ms = round((time.time() - t0) * 1000, 1)
         ng_prob = float(probs[1])
         pred_idx = 1 if ng_prob >= self.threshold else 0
@@ -91,17 +100,17 @@ class D03Predictor:
             "latency_ms": latency_ms,
         }
 
-    def predict_path(self, image_path: Union[str, Path]) -> dict:
+    def predict_path(self, image_path: Union[str, Path], tta: bool = False) -> dict:
         p = Path(image_path)
         if not p.is_absolute():
             p = PROJECT_ROOT / p
         if not p.exists():
             raise FileNotFoundError(f"输入图片不存在: {p}")
         with Image.open(p) as im:
-            result = self.predict_pil(im)
+            result = self.predict_pil(im, tta=tta)
         result["input_path"] = str(image_path).replace("\\", "/")
         return result
 
-    def predict_paths(self, paths: List[Union[str, Path]]) -> List[dict]:
+    def predict_paths(self, paths: List[Union[str, Path]], tta: bool = False) -> List[dict]:
         # 教学基线样本量不大，逐张推理即可；统一走 predict_path 保证一致
-        return [self.predict_path(p) for p in paths]
+        return [self.predict_path(p, tta=tta) for p in paths]

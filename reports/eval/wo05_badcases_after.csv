@@ -1,0 +1,4 @@
+﻿case_id,path,gt_label,gt_idx,ng_base,ng_tta,lat_base_ms,lat_tta_ms,pred_idx_D
+D03_FIXED_0080,datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_150.jpeg,NG,1,0.07754867523908615,0.04224122688174248,4.0,7.0,0
+D03_FIXED_0122,datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_1591.jpeg,NG,1,0.09957469999790192,0.06608812510967255,3.03,6.03,0
+D03_FIXED_0185,datasets/D03_Casting/raw/casting_data/casting_data/test/def_front/cast_def_0_2102.jpeg,NG,1,0.25138136744499207,0.29118746519088745,3.0,6.0,0

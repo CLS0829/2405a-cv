@@ -79,6 +79,10 @@ from ..audio.dataset import load_manifest
 from ..audio import visualization as audio_viz
 from .schemas import BatchTaskRequest, PathPredictRequest
 from .deploy_middleware import DeployMiddleware, METRICS
+from ..monitor.middleware import MonitorMiddleware
+from ..monitor import storage as monitor_storage
+from ..quality import badcase_store
+from .wo05_router import router as wo05_router
 
 logger = get_logger("api")
 
@@ -89,6 +93,9 @@ app.add_middleware(
 )
 # 工单04：可选 RBAC + 请求指标（鉴权由 QC_AUTH_ENABLED 控制，默认关闭）。
 app.add_middleware(DeployMiddleware)
+# 工单05：接口调用/推理/异常落库记录。
+app.add_middleware(MonitorMiddleware)
+app.include_router(wo05_router)
 
 # 模型实例缓存，避免每次请求重新加载权重（D03/D02 分别惰性加载）
 _predictors: dict[str, Any] = {}
@@ -106,6 +113,8 @@ D02_CATEGORIES = list(_D02_CFG["dataset"]["categories"])
 @app.on_event("startup")
 def on_startup() -> None:
     db.init_db()
+    monitor_storage.init_monitor_tables()
+    badcase_store.init_table()
     _sync_datasets()
     _sync_models()
     _sync_evaluations()

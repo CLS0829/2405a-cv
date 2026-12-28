@@ -1,0 +1,213 @@
+{
+  "generated_at": "2026-12-28T13:39:02",
+  "fixed_set": {
+    "id": "D03_test_clean_v1",
+    "fingerprint": "6c6a5ae6c4defaca",
+    "total": 651,
+    "OK": 198,
+    "NG": 453,
+    "manifest": "C:/Users/caolisheng/Desktop/工单/工单02/datasets/fixed_eval/D03_test_clean_v1.json"
+  },
+  "model_weight_version": "resnet18-d03-v0.1.0",
+  "weight_changed": false,
+  "optimization": "水平翻转TTA概率平均 + 验证集F1阈值校准（仅推理策略，未重新训练）",
+  "thresholds": {
+    "config": 0.5,
+    "val_calibrated_base": 0.71,
+    "val_calibrated_tta": 0.4,
+    "val_selection_metric": "f1_NG",
+    "val_best_tta": {
+      "accuracy": 0.9939698492462311,
+      "precision_NG": 1.0,
+      "recall_NG": 0.9893617021276596,
+      "f1_NG": 0.9946524064171123,
+      "FP": 0,
+      "FN": 6
+    }
+  },
+  "combos_test": {
+    "A_baseline_cfg_threshold": {
+      "threshold": 0.5,
+      "accuracy": 0.9953917050691244,
+      "precision_NG": 1.0,
+      "recall_NG": 0.9933774834437086,
+      "f1_NG": 0.9966777408637874,
+      "FP": 0,
+      "FN": 3,
+      "TP": 450,
+      "TN": 198,
+      "confusion_matrix": [
+        [
+          198,
+          0
+        ],
+        [
+          3,
+          450
+        ]
+      ],
+      "support": {
+        "OK": 198,
+        "NG": 453
+      },
+      "latency_ms_mean": 3.6,
+      "latency_ms_p95": 5.0
+    },
+    "B_threshold_calibrated": {
+      "threshold": 0.71,
+      "accuracy": 0.9923195084485407,
+      "precision_NG": 1.0,
+      "recall_NG": 0.9889624724061811,
+      "f1_NG": 0.9944506104328524,
+      "FP": 0,
+      "FN": 5,
+      "TP": 448,
+      "TN": 198,
+      "confusion_matrix": [
+        [
+          198,
+          0
+        ],
+        [
+          5,
+          448
+        ]
+      ],
+      "support": {
+        "OK": 198,
+        "NG": 453
+      },
+      "latency_ms_mean": 3.6,
+      "latency_ms_p95": 5.0
+    },
+    "C_tta_cfg_threshold": {
+      "threshold": 0.5,
+      "accuracy": 0.9953917050691244,
+      "precision_NG": 1.0,
+      "recall_NG": 0.9933774834437086,
+      "f1_NG": 0.9966777408637874,
+      "FP": 0,
+      "FN": 3,
+      "TP": 450,
+      "TN": 198,
+      "confusion_matrix": [
+        [
+          198,
+          0
+        ],
+        [
+          3,
+          450
+        ]
+      ],
+      "support": {
+        "OK": 198,
+        "NG": 453
+      },
+      "latency_ms_mean": 7.14,
+      "latency_ms_p95": 9.0
+    },
+    "D_tta_calibrated": {
+      "threshold": 0.4,
+      "accuracy": 0.9953917050691244,
+      "precision_NG": 1.0,
+      "recall_NG": 0.9933774834437086,
+      "f1_NG": 0.9966777408637874,
+      "FP": 0,
+      "FN": 3,
+      "TP": 450,
+      "TN": 198,
+      "confusion_matrix": [
+        [
+          198,
+          0
+        ],
+        [
+          3,
+          450
+        ]
+      ],
+      "support": {
+        "OK": 198,
+        "NG": 453
+      },
+      "latency_ms_mean": 7.14,
+      "latency_ms_p95": 9.0
+    }
+  },
+  "comparison_A_vs_D": {
+    "before": {
+      "threshold": 0.5,
+      "accuracy": 0.9953917050691244,
+      "precision_NG": 1.0,
+      "recall_NG": 0.9933774834437086,
+      "f1_NG": 0.9966777408637874,
+      "FP": 0,
+      "FN": 3,
+      "TP": 450,
+      "TN": 198,
+      "confusion_matrix": [
+        [
+          198,
+          0
+        ],
+        [
+          3,
+          450
+        ]
+      ],
+      "support": {
+        "OK": 198,
+        "NG": 453
+      },
+      "latency_ms_mean": 3.6,
+      "latency_ms_p95": 5.0
+    },
+    "after": {
+      "threshold": 0.4,
+      "accuracy": 0.9953917050691244,
+      "precision_NG": 1.0,
+      "recall_NG": 0.9933774834437086,
+      "f1_NG": 0.9966777408637874,
+      "FP": 0,
+      "FN": 3,
+      "TP": 450,
+      "TN": 198,
+      "confusion_matrix": [
+        [
+          198,
+          0
+        ],
+        [
+          3,
+          450
+        ]
+      ],
+      "support": {
+        "OK": 198,
+        "NG": 453
+      },
+      "latency_ms_mean": 7.14,
+      "latency_ms_p95": 9.0
+    },
+    "delta": {
+      "accuracy": 0.0,
+      "precision_NG": 0.0,
+      "recall_NG": 0.0,
+      "f1_NG": 0.0,
+      "FP": 0,
+      "FN": 0,
+      "latency_ms_mean": 3.54
+    }
+  },
+  "badcase_after_count": 3,
+  "badcase_csv": "reports/eval/wo05_badcases_after.csv",
+  "test_probs_csv": "experiments/predictions/wo05_d03_test_probs.csv",
+  "val_probs_csv": "experiments/predictions/wo05_d03_val_probs.csv",
+  "git": {
+    "commit": "2197f55c85771d7312a6731ef97fab99eacd26a3",
+    "short": "2197f55",
+    "branch": "feature/05-monitor-iteration"
+  },
+  "note": "阈值仅由 val_clean 选出；test_clean 仅用于最终评估。指标为真实推理结果。"
+}

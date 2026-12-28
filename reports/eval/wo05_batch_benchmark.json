@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-12-28T13:33:51",
+  "model_version": "resnet18-d03-v0.1.0",
+  "n": 651,
+  "before_batch1": {
+    "batch_size": 1,
+    "total_seconds": 2.741,
+    "qps": 237.47,
+    "latency_ms_per_image_mean": 4.205,
+    "latency_ms_per_image_p95": 5.577,
+    "accuracy": 0.9953917050691244,
+    "pred_positive": 450
+  },
+  "after_batch64": {
+    "batch_size": 64,
+    "total_seconds": 1.479,
+    "qps": 440.17,
+    "latency_ms_per_image_mean": 2.367,
+    "latency_ms_per_image_p95": 3.206,
+    "accuracy": 0.9953917050691244,
+    "pred_positive": 450
+  },
+  "speedup_qps": 1.85,
+  "prediction_agreement": 1.0,
+  "prob_max_abs_diff": 0.0003425776958465576,
+  "note": "同一固定 test_clean；eval 模式 BN 用 running stats，批量不改变单样本判定。"
+}
