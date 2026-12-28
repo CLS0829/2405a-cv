@@ -1,34 +1,99 @@
 {
-  "created_at": "2026-12-28T08:18:31",
+  "created_at": "2026-12-28T09:16:15",
   "weights": "C:/Users/caolisheng/Desktop/工单/工单02/experiments/runs/d01/yolov8n-d01-v0.1.0_20261226_101515/weights/best.pt",
   "conf": 0.25,
   "iou": 0.33,
-  "n_images": 4,
+  "n_images": 30,
   "note": "persistence_score 为未在 test 拟合阈值的启发式排序分；persistence_ge_0.7 仅描述高相似框数量，不代表自动误检结论。",
   "groups": {
     "fp": {
-      "n": 74,
-      "xor_ratio_median": 0.06928,
-      "gray_corr_median": 0.82412,
-      "persistence_median": 0.9046,
-      "persistence_ge_0.7_count": 74
+      "n": 212,
+      "xor_ratio_median": 0.08574,
+      "gray_corr_median": 0.81126,
+      "persistence_median": 0.8848,
+      "persistence_ge_0.7_count": 203
     },
     "tp": {
-      "n": 26,
-      "xor_ratio_median": 0.14659,
-      "gray_corr_median": 0.75338,
-      "persistence_median": 0.81755,
-      "persistence_ge_0.7_count": 24
+      "n": 184,
+      "xor_ratio_median": 0.16357,
+      "gray_corr_median": 0.74931,
+      "persistence_median": 0.76265,
+      "persistence_ge_0.7_count": 120
     },
     "gt": {
-      "n": 26,
-      "xor_ratio_median": 0.13621,
-      "gray_corr_median": 0.77608,
-      "persistence_median": 0.81895,
-      "persistence_ge_0.7_count": 24
+      "n": 196,
+      "xor_ratio_median": 0.16018,
+      "gray_corr_median": 0.76778,
+      "persistence_median": 0.7802,
+      "persistence_ge_0.7_count": 129
     }
   },
   "top_persistent_fp": [
+    {
+      "image_id": "50600074",
+      "class_name": "mousebite",
+      "score": 0.3118,
+      "xor_ratio": 0.02016,
+      "gray_corr": 0.96958,
+      "temp_edge_density": 0.5771,
+      "persistence_score": 0.9753,
+      "x1": 565.0023803710938,
+      "y1": 0.30413246154785156,
+      "x2": 596.1845092773438,
+      "y2": 24.423303604125977
+    },
+    {
+      "image_id": "12100145",
+      "class_name": "short",
+      "score": 0.4361,
+      "xor_ratio": 0.02161,
+      "gray_corr": 0.96202,
+      "temp_edge_density": 0.43744,
+      "persistence_score": 0.9727,
+      "x1": 272.81329345703125,
+      "y1": 348.11456298828125,
+      "x2": 327.73419189453125,
+      "y2": 401.44317626953125
+    },
+    {
+      "image_id": "50600074",
+      "class_name": "mousebite",
+      "score": 0.5222,
+      "xor_ratio": 0.02299,
+      "gray_corr": 0.96244,
+      "temp_edge_density": 0.53269,
+      "persistence_score": 0.9714,
+      "x1": 566.5386962890625,
+      "y1": 0.0064067840576171875,
+      "x2": 595.7166748046875,
+      "y2": 18.119544982910156
+    },
+    {
+      "image_id": "12000001",
+      "class_name": "copper",
+      "score": 0.7802,
+      "xor_ratio": 0.02273,
+      "gray_corr": 0.94539,
+      "temp_edge_density": 0.64935,
+      "persistence_score": 0.9691,
+      "x1": 73.58639526367188,
+      "y1": 23.023406982421875,
+      "x2": 138.93031311035156,
+      "y2": 67.19403839111328
+    },
+    {
+      "image_id": "13000205",
+      "class_name": "pin-hole",
+      "score": 0.6771,
+      "xor_ratio": 0.03078,
+      "gray_corr": 0.96973,
+      "temp_edge_density": 0.34072,
+      "persistence_score": 0.9647,
+      "x1": 21.651220321655273,
+      "y1": 210.74740600585938,
+      "x2": 59.185707092285156,
+      "y2": 247.32339477539062
+    },
     {
       "image_id": "12000593",
       "class_name": "short",
@@ -56,6 +121,45 @@
       "y2": 252.013916015625
     },
     {
+      "image_id": "50600074",
+      "class_name": "mousebite",
+      "score": 0.5361,
+      "xor_ratio": 0.03056,
+      "gray_corr": 0.94654,
+      "temp_edge_density": 0.61733,
+      "persistence_score": 0.9614,
+      "x1": 352.79827880859375,
+      "y1": 0.0,
+      "x2": 383.79302978515625,
+      "y2": 19.139694213867188
+    },
+    {
+      "image_id": "92000115",
+      "class_name": "pin-hole",
+      "score": 0.5353,
+      "xor_ratio": 0.03299,
+      "gray_corr": 0.94862,
+      "temp_edge_density": 0.33053,
+      "persistence_score": 0.9593,
+      "x1": 546.425048828125,
+      "y1": 621.73583984375,
+      "x2": 577.527587890625,
+      "y2": 639.985107421875
+    },
+    {
+      "image_id": "12000068",
+      "class_name": "copper",
+      "score": 0.6172,
+      "xor_ratio": 0.0067,
+      "gray_corr": 0.76907,
+      "temp_edge_density": 0.32342,
+      "persistence_score": 0.9587,
+      "x1": 0.0015573501586914062,
+      "y1": 342.7248229980469,
+      "x2": 13.83930778503418,
+      "y2": 375.0755310058594
+    },
+    {
       "image_id": "12000085",
       "class_name": "copper",
       "score": 0.4353,
@@ -67,6 +171,19 @@
       "y1": 216.80502319335938,
       "x2": 409.1343688964844,
       "y2": 276.04931640625
+    },
+    {
+      "image_id": "12000001",
+      "class_name": "pin-hole",
+      "score": 0.8419,
+      "xor_ratio": 0.03218,
+      "gray_corr": 0.92969,
+      "temp_edge_density": 0.34843,
+      "persistence_score": 0.9573,
+      "x1": 478.978759765625,
+      "y1": 442.2740478515625,
+      "x2": 508.13397216796875,
+      "y2": 471.71331787109375
     },
     {
       "image_id": "12000593",
@@ -106,124 +223,7 @@
       "y1": 480.100830078125,
       "x2": 318.953369140625,
       "y2": 541.7457275390625
-    },
-    {
-      "image_id": "12000085",
-      "class_name": "short",
-      "score": 0.7543,
-      "xor_ratio": 0.02841,
-      "gray_corr": 0.86759,
-      "temp_edge_density": 0.52843,
-      "persistence_score": 0.9517,
-      "x1": 412.4608154296875,
-      "y1": 423.8367614746094,
-      "x2": 466.861572265625,
-      "y2": 472.4217834472656
-    },
-    {
-      "image_id": "12000593",
-      "class_name": "copper",
-      "score": 0.3949,
-      "xor_ratio": 0.03942,
-      "gray_corr": 0.91157,
-      "temp_edge_density": 0.55498,
-      "persistence_score": 0.9473,
-      "x1": 521.8162841796875,
-      "y1": 526.8365478515625,
-      "x2": 574.6856689453125,
-      "y2": 583.0303955078125
-    },
-    {
-      "image_id": "12000085",
-      "class_name": "short",
-      "score": 0.7308,
-      "xor_ratio": 0.03149,
-      "gray_corr": 0.85438,
-      "temp_edge_density": 0.52253,
-      "persistence_score": 0.9467,
-      "x1": 414.5196533203125,
-      "y1": 160.59921264648438,
-      "x2": 464.7734375,
-      "y2": 208.181396484375
-    },
-    {
-      "image_id": "12000085",
-      "class_name": "pin-hole",
-      "score": 0.6269,
-      "xor_ratio": 0.0288,
-      "gray_corr": 0.8268,
-      "temp_edge_density": 0.68873,
-      "persistence_score": 0.9452,
-      "x1": 392.55859375,
-      "y1": 484.0750732421875,
-      "x2": 418.416015625,
-      "y2": 508.69244384765625
-    },
-    {
-      "image_id": "12000085",
-      "class_name": "pin-hole",
-      "score": 0.8619,
-      "xor_ratio": 0.03333,
-      "gray_corr": 0.85231,
-      "temp_edge_density": 0.36314,
-      "persistence_score": 0.9445,
-      "x1": 247.46031188964844,
-      "y1": 514.6181640625,
-      "x2": 276.686767578125,
-      "y2": 543.5711669921875
-    },
-    {
-      "image_id": "12000085",
-      "class_name": "pin-hole",
-      "score": 0.2505,
-      "xor_ratio": 0.02778,
-      "gray_corr": 0.80871,
-      "temp_edge_density": 0.78099,
-      "persistence_score": 0.9435,
-      "x1": 398.7084045410156,
-      "y1": 192.40863037109375,
-      "x2": 434.7415466308594,
-      "y2": 226.72991943359375
-    },
-    {
-      "image_id": "12000187",
-      "class_name": "copper",
-      "score": 0.5383,
-      "xor_ratio": 0.03804,
-      "gray_corr": 0.87142,
-      "temp_edge_density": 0.54259,
-      "persistence_score": 0.9427,
-      "x1": 255.8477325439453,
-      "y1": 215.74618530273438,
-      "x2": 309.40264892578125,
-      "y2": 277.8207702636719
-    },
-    {
-      "image_id": "12000085",
-      "class_name": "pin-hole",
-      "score": 0.8576,
-      "xor_ratio": 0.03667,
-      "gray_corr": 0.84382,
-      "temp_edge_density": 0.35139,
-      "persistence_score": 0.9399,
-      "x1": 246.9579620361328,
-      "y1": 250.02325439453125,
-      "x2": 276.96942138671875,
-      "y2": 279.95440673828125
-    },
-    {
-      "image_id": "12000593",
-      "class_name": "pin-hole",
-      "score": 0.8843,
-      "xor_ratio": 0.05269,
-      "gray_corr": 0.94433,
-      "temp_edge_density": 0.3536,
-      "persistence_score": 0.939,
-      "x1": 463.75067138671875,
-      "y1": 30.200376510620117,
-      "x2": 494.01837158203125,
-      "y2": 61.067657470703125
     }
   ],
-  "csv": "C:/Users/caolisheng/Desktop/工单/工单02/experiments/predictions/d01/template_diff_20261228_081829.csv"
+  "csv": "C:/Users/caolisheng/Desktop/工单/工单02/experiments/predictions/d01/template_diff_20261228_091613.csv"
 }
