@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Badcase 收集与人工复核 · 工单05</title>
+<style>
+  :root{--bg:#f1f5f9;--card:#fff;--line:#e2e8f0;--txt:#0f172a;--mut:#64748b;
+        --pri:#2563eb;--ok:#16a34a;--warn:#d97706;--err:#dc2626;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font:14px/1.6 "Microsoft YaHei",sans-serif}
+  header{background:#1e293b;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  header a{color:#93c5fd;text-decoration:none;margin-left:14px;font-size:13px}
+  .wrap{padding:16px 20px;max-width:1400px;margin:0 auto}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .stat b{font-size:22px;display:block}.stat span{color:var(--mut);font-size:12px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  select,input,textarea{border:1px solid #cbd5e1;border-radius:7px;padding:7px 9px;font:inherit;width:100%}
+  button{border:0;border-radius:7px;padding:8px 14px;cursor:pointer;font:inherit;background:var(--pri);color:#fff}
+  button.ghost{background:#e2e8f0;color:#0f172a}
+  button.ok{background:var(--ok)}
+  .main{display:grid;grid-template-columns:380px 1fr;gap:14px}
+  @media(max-width:980px){.main{grid-template-columns:1fr}}
+  .list{background:var(--card);border:1px solid var(--line);border-radius:10px;max-height:75vh;overflow:auto}
+  .item{padding:11px 13px;border-bottom:1px solid var(--line);cursor:pointer}
+  .item:hover{background:#eff6ff}.item.active{background:#dbeafe}
+  .item .t{font-weight:600;font-size:13px;display:flex;justify-content:space-between;gap:6px}
+  .item .s{color:var(--mut);font-size:12px;margin-top:3px}
+  .tag{font-size:11px;padding:1px 8px;border-radius:10px;white-space:nowrap}
+  .pending{background:#fef3c7;color:#92400e}.confirmed{background:#dcfce7;color:#166534}
+  .reviewing{background:#dbeafe;color:#1e40af}.closed{background:#e2e8f0;color:#475569}
+  .detail{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .detail h2{font-size:16px;margin-bottom:4px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+  @media(max-width:800px){.grid2{grid-template-columns:1fr}}
+  .media{background:#0b1220;border-radius:9px;min-height:240px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .media img{max-width:100%;max-height:380px}.media audio{width:92%}
+  .kv{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-all;max-height:300px;overflow:auto}
+  label{font-size:12px;color:var(--mut);display:block;margin:10px 0 4px}
+  .muted{color:var(--mut);font-size:12px}
+  .empty{padding:40px;text-align:center;color:var(--mut)}
+  .toast{position:fixed;right:20px;bottom:20px;background:#166534;color:#fff;padding:10px 16px;border-radius:8px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <div><b>Badcase 收集与人工复核</b> <span style="color:#94a3b8;font-size:12px">工单05-02 · 复核结论由人工保存</span></div>
+  <nav><a href="monitor.html">监控看板</a><a href="index.html">工作台首页</a></nav>
+</header>
+<div class="wrap">
+  <div class="stats" id="stats"></div>
+  <div class="toolbar">
+    <select id="fCat" style="width:150px"><option value="">全部类别</option></select>
+    <select id="fStatus" style="width:140px">
+      <option value="">全部状态</option><option value="pending">待复核</option>
+      <option value="reviewing">复核中</option><option value="confirmed">已确认</option>
+      <option value="closed">已关闭</option>
+    </select>
+    <button class="ghost" onclick="loadList()">筛选</button>
+    <span style="flex:1"></span>
+    <button class="ghost" onclick="importD03()">导入D03最新错误样本</button>
+    <button onclick="showCreate()">+ 手动登记Badcase</button>
+  </div>
+
+  <div class="main">
+    <div class="list" id="list"><div class="empty">加载中…</div></div>
+    <div class="detail" id="detail"><div class="empty">← 选择左侧工单进行复核</div></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const CATS=["视觉检测","异常检测","精密测量","音频检测","多模态融合","Agent诊断"];
+const DEC={confirm_model:"确认模型错误",correct_label:"修正标签/误报",uncertain:"不确定需讨论",not_a_bug:"非缺陷/关闭"};
+let CUR=null;
+const $=s=>document.querySelector(s);
+function esc(x){return String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function toast(m,ok=true){const t=$('#toast');t.textContent=m;t.style.background=ok?'#166534':'#991b1b';
+  t.style.display='block';setTimeout(()=>t.style.display='none',2200);}
+
+$('#fCat').innerHTML+=CATS.map(c=>`<option>${c}</option>`).join('');
+
+async function api(u,opt){const r=await fetch(u,opt);if(!r.ok){let m=r.status;try{m=(await r.json()).detail||m}catch{}throw new Error(m);}return r.json();}
+
+async function loadStats(){
+  const s=await api('/api/v1/badcase-tickets/stats');
+  const boxes=[['工单总数',s.total],['待复核',s.pending],['已复核',s.reviewed]];
+  CATS.forEach(c=>boxes.push([c,s.by_category[c]||0]));
+  $('#stats').innerHTML=boxes.map(([k,v])=>`<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
+}
+
+async function loadList(){
+  const p=new URLSearchParams();
+  if($('#fCat').value)p.set('category',$('#fCat').value);
+  if($('#fStatus').value)p.set('status',$('#fStatus').value);
+  const d=await api('/api/v1/badcase-tickets?'+p.toString());
+  if(!d.items.length){$('#list').innerHTML='<div class="empty">暂无工单</div>';return;}
+  $('#list').innerHTML=d.items.map(t=>`
+    <div class="item" onclick="select('${t.ticket_id}')" id="it-${t.ticket_id}">
+      <div class="t"><span>${esc(t.ticket_id)} · ${esc(t.problem_category)}</span>
+        <span class="tag ${t.status}">${({pending:'待复核',reviewing:'复核中',confirmed:'已确认',closed:'已关闭'})[t.status]}</span></div>
+      <div class="s">${esc(t.dataset_id)} / ${esc(t.case_id)} · ${esc(t.problem_type||'')}</div>
+      <div class="s">${esc(t.model_version)} · ${esc((t.created_at||'').replace('T',' '))}</div>
+    </div>`).join('');
+}
+
+async function select(id){
+  CUR=await api('/api/v1/badcase-tickets/'+id);
+  document.querySelectorAll('.item').forEach(e=>e.classList.remove('active'));
+  $('#it-'+id)?.classList.add('active');
+  const pred=typeof CUR.prediction_json==='string'?JSON.parse(CUR.prediction_json||'{}'):CUR.prediction_json;
+  const media = CUR.input_path
+    ? (/\.(wav|mp3|flac)$/i.test(CUR.input_path)
+        ? `<audio controls src="/api/v1/badcase-tickets/${id}/media"></audio>`
+        : `<img src="/api/v1/badcase-tickets/${id}/media" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'muted',textContent:'样本文件未找到: ${esc(CUR.input_path)}'}))">`)
+    : `<div class="muted">无本地媒体文件<br>${esc(CUR.case_id)}</div>`;
+  $('#detail').innerHTML=`
+    <h2>${esc(CUR.ticket_id)} <span class="tag ${CUR.status}">${CUR.status}</span></h2>
+    <div class="muted">${esc(CUR.dataset_id)} / ${esc(CUR.case_id)} · 模型 ${esc(CUR.model_version)}</div>
+    <div class="grid2">
+      <div>
+        <label>原始样本</label>
+        <div class="media">${media}</div>
+        <label>样本路径</label><div class="muted">${esc(CUR.input_path||'（仅样本ID）')}</div>
+        <label>数据集参考标签（非人工终审）</label>
+        <div class="kv">${esc(CUR.dataset_label||'未提供')}</div>
+      </div>
+      <div>
+        <label>模型预测结果 / AI假设</label>
+        <div class="kv">${esc(JSON.stringify(pred,null,2))}</div>
+        <label>问题类型</label>
+        <div class="kv">${esc(CUR.problem_type||'')}</div>
+      </div>
+    </div>
+    <label>人工判定</label>
+    <select id="decision">
+      <option value="">— 请选择 —</option>
+      ${Object.entries(DEC).map(([k,v])=>`<option value="${k}" ${CUR.human_decision===k?'selected':''}>${v}</option>`).join('')}
+    </select>
+    <div class="grid2">
+      <div><label>人工确认标签</label>
+        <input id="humanLabel" value="${esc(CUR.human_label||CUR.dataset_label||'')}" placeholder="如 NG / OK / 缺陷类别"></div>
+      <div><label>处理状态</label>
+        <select id="status">
+          ${['reviewing','confirmed','closed'].map(s=>`<option value="${s}" ${CUR.status===s?'selected':''}>${({reviewing:'复核中',confirmed:'确认归档',closed:'关闭'})[s]}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <label>问题根因（人工分析）</label>
+    <textarea id="rootCause" rows="2" placeholder="确认/修正 AI 假设，写明真实原因">${esc(CUR.root_cause||'')}</textarea>
+    <label>优化方向 / 处理备注</label>
+    <textarea id="improvement" rows="2">${esc(CUR.improvement||'')}</textarea>
+    <div class="grid2">
+      <div><label>复核人</label><input id="reviewer" value="${esc(CUR.reviewer||'曹力升')}"></div>
+      <div><label>复核备注</label><input id="note" value="${esc(CUR.review_note||'')}"></div>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:10px">
+      <button class="ok" onclick="saveReview()">保存人工复核结果</button>
+      <button class="ghost" onclick="loadList()">取消</button>
+    </div>`;
+}
+
+async function saveReview(){
+  const body={
+    human_decision:$('#decision').value, human_label:$('#humanLabel').value,
+    root_cause:$('#rootCause').value, improvement:$('#improvement').value,
+    status:$('#status').value, reviewer:$('#reviewer').value, review_note:$('#note').value,
+  };
+  if(!body.human_decision){toast('请先选择人工判定',false);return;}
+  try{
+    await api('/api/v1/badcase-tickets/'+CUR.ticket_id+'/review',
+      {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    toast('已保存复核结果');await loadStats();await loadList();await select(CUR.ticket_id);
+  }catch(e){toast('保存失败：'+e.message,false);}
+}
+
+async function importD03(){
+  try{
+    const r=await api('/api/v1/badcase-tickets/import-d03',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({limit:50})});
+    toast(`导入完成：新建${r.created}条，已存在${r.skipped_existing}条`);
+    await loadStats();await loadList();
+  }catch(e){toast('导入失败：'+e.message,false);}
+}
+
+function showCreate(){
+  const cat=prompt('问题类别：'+CATS.join('/'),'视觉检测');if(!cat)return;
+  const caseId=prompt('样本ID/文件名：');if(!caseId)return;
+  const label=prompt('参考标签（可空）：','');
+  api('/api/v1/badcase-tickets',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({case_id:caseId,problem_category:cat,dataset_label:label})})
+    .then(()=>{toast('已登记');loadStats();loadList();})
+    .catch(e=>toast('登记失败：'+e.message,false));
+}
+
+loadStats();loadList();
+</script>
+</body>
+</html>
