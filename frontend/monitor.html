@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>运行监控看板 · 工单05</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;
+        --ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--pri:#3b82f6;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font:14px/1.6 "Microsoft YaHei",sans-serif;padding:18px}
+  a{color:#7dd3fc;text-decoration:none}
+  .top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+  h1{font-size:20px}.top .links a{margin-left:14px;font-size:13px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+  .up{background:var(--ok)}.down{background:var(--err)}.warn{background:var(--warn)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card .k{color:var(--mut);font-size:12px}.card .v{font-size:24px;font-weight:700;margin-top:4px}
+  .v.small{font-size:16px}
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:980px){.panels{grid-template-columns:1fr}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .panel h2{font-size:15px;margin-bottom:10px;display:flex;justify-content:space-between}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--card)}
+  .scroll{max-height:340px;overflow:auto}
+  .tag{padding:1px 7px;border-radius:10px;font-size:11px}
+  .t2{background:#14532d;color:#86efac}.t4{background:#78350f;color:#fcd34d}.t5{background:#7f1d1d;color:#fca5a5}
+  .muted{color:var(--mut)}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{background:var(--pri);color:#fff;border:0;border-radius:7px;padding:7px 14px;cursor:pointer;font-size:13px}
+  button.ghost{background:#334155}
+  input,select{background:#0b1220;border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:6px 8px}
+  .svc{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
+</style>
+</head>
+<body>
+<div class="top">
+  <div>
+    <h1>📊 系统运行监控看板 <span class="muted" style="font-size:12px">工单05-01</span></h1>
+    <div class="muted" id="updated">加载中…</div>
+  </div>
+  <div class="links row">
+    <label class="row"><input type="checkbox" id="auto" checked> 5秒自动刷新</label>
+    <button class="ghost" onclick="loadAll()">立即刷新</button>
+    <a href="badcase_review.html">Badcase复核 →</a>
+    <a href="index.html">工作台首页</a>
+  </div>
+</div>
+
+<div class="grid" id="cards"></div>
+
+<div class="panels">
+  <div>
+    <div class="panel">
+      <h2>核心服务状态 <span class="muted" id="healthTxt"></span></h2>
+      <div id="services"></div>
+    </div>
+    <div class="panel">
+      <h2>各模型推理（最近5000条）</h2>
+      <div class="scroll"><table id="domains"><thead>
+        <tr><th>域</th><th>次数</th><th>异常</th><th>均值ms</th><th>P95 ms</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2>最近异常记录</h2>
+      <div class="scroll"><table id="errors"><thead>
+        <tr><th>时间</th><th>来源</th><th>路径</th><th>信息</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+  <div>
+    <div class="panel">
+      <h2>最近接口调用</h2>
+      <div class="scroll"><table id="calls"><thead>
+        <tr><th>时间</th><th>方法</th><th>路径</th><th>状态</th><th>ms</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2>最近模型推理</h2>
+      <div class="scroll"><table id="infs"><thead>
+        <tr><th>时间</th><th>域</th><th>模型版本</th><th>状态</th><th>ms</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+function esc(x){return String(x??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function statTag(code){code=Number(code);let cls=code<300?'t2':code<500?'t4':'t5';
+  return `<span class="tag ${cls}">${code||'-'}</span>`;}
+
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.status);return r.json();}
+
+async function loadHealth(){
+  try{
+    const h=await getJSON('/api/health');
+    const r=await getJSON('/api/ready');
+    $('#healthTxt').innerHTML=`<span class="dot up"></span>${esc(h.version)} / ${esc(h.git_commit||'').slice(0,7)} · DB ${r.ready?'ok':'fail'}`;
+  }catch(e){$('#healthTxt').innerHTML='<span class="dot down"></span>服务不可用';}
+  try{
+    const s=await getJSON('/api/v1/monitor/services');
+    $('#services').innerHTML=s.services.map(x=>{
+      const cls=x.status==='up'?'up':(x.status==='weight_present'?'warn':'down');
+      const txt={up:'运行中',weight_present:'权重就位',weight_missing:'缺权重',down:'异常'}[x.status]||x.status;
+      return `<div class="svc"><span><span class="dot ${cls}"></span>${esc(x.name)}</span>
+        <span class="muted">${txt} ${x.path?'· '+esc(x.path):''}</span></div>`;
+    }).join('');
+  }catch(e){$('#services').textContent='服务状态接口异常';}
+}
+
+function renderOverview(o){
+  const c=o.calls,i=o.inferences,e=o.errors;
+  const cards=[
+    ['接口调用总数',c.total],['5xx 错误',c.error_5xx,c.error_5xx?'err':''],
+    ['4xx 客户端错误',c.client_4xx],['5xx错误率',(c.error_rate*100).toFixed(2)+'%'],
+    ['调用P95延迟',c.latency_p95_ms+' ms'],['推理总数',i.total],
+    ['异常日志',e.total_recent,e.total_recent?'warn':'']
+  ];
+  $('#cards').innerHTML=cards.map(([k,v,cls])=>
+    `<div class="card"><div class="k">${k}</div><div class="v ${cls||''}">${v}</div></div>`).join('');
+
+  $('#domains tbody').innerHTML=Object.entries(i.by_domain||{}).map(([d,s])=>
+    `<tr><td>${esc(d)}</td><td>${s.count}</td><td>${s.error}</td>
+     <td>${s.latency_mean_ms}</td><td>${s.latency_p95_ms}</td></tr>`).join('')
+     ||'<tr><td colspan=5 class=muted>暂无推理记录（去视觉/音频/融合页提交一次检测）</td></tr>';
+
+  $('#calls tbody').innerHTML=(o.recent_calls||[]).slice().reverse().map(r=>
+    `<tr><td class=muted>${esc((r.created_at||'').slice(11))}</td><td>${esc(r.method)}</td>
+     <td title="${esc(r.route_pattern||r.path)}">${esc(r.path)}</td>
+     <td>${statTag(r.status_code)}</td><td>${r.duration_ms}</td></tr>`).join('');
+
+  $('#infs tbody').innerHTML=(o.recent_inferences||[]).slice().reverse().map(r=>
+    `<tr><td class=muted>${esc((r.created_at||'').slice(11))}</td><td>${esc(r.domain)}</td>
+     <td>${esc(r.model_version||r.model_name)}</td><td>${esc(r.status)}</td><td>${r.latency_ms}</td></tr>`).join('');
+
+  $('#errors tbody').innerHTML=(o.recent_errors||[]).slice().reverse().map(r=>
+    `<tr><td class=muted>${esc((r.created_at||'').slice(11))}</td><td>${esc(r.source)}</td>
+     <td>${esc(r.path)}</td><td>${esc(r.message)}</td></tr>`).join('')
+     ||'<tr><td colspan=4 class=muted>暂无异常 🎉</td></tr>';
+}
+
+async function loadAll(){
+  $('#updated').textContent='刷新中…';
+  await loadHealth();
+  try{ renderOverview(await getJSON('/api/v1/monitor/overview'));
+    $('#updated').textContent='更新于 '+new Date().toLocaleTimeString();
+  }catch(e){$('#updated').textContent='监控数据加载失败：'+e.message;}
+}
+loadAll();
+setInterval(()=>{if($('#auto').checked)loadAll();},5000);
+</script>
+</body>
+</html>
