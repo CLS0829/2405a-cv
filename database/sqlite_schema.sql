@@ -2,6 +2,42 @@
 -- 来源库: C:\Users\caolisheng\Desktop\工单\工单02\experiments\qc_mvp.db
 -- 说明: 应用启动时 src/common/db.py::init_db 会幂等建表；本文件供审阅与手动初始化。
 
+CREATE TABLE api_call_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            request_id TEXT,
+            method TEXT,
+            path TEXT,
+            route_pattern TEXT,
+            status_code INTEGER,
+            duration_ms REAL,
+            task_id TEXT,
+            client_ip TEXT,
+            created_at TEXT
+        );
+
+CREATE TABLE badcase_tickets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket_id TEXT UNIQUE,
+            dataset_id TEXT,
+            case_id TEXT,
+            input_path TEXT,
+            problem_category TEXT,
+            problem_type TEXT,
+            model_version TEXT,
+            prediction_json TEXT,
+            dataset_label TEXT,
+            human_label TEXT,
+            human_decision TEXT,
+            root_cause TEXT,
+            improvement TEXT,
+            status TEXT DEFAULT 'pending',
+            reviewer TEXT,
+            review_note TEXT,
+            created_at TEXT,
+            updated_at TEXT,
+            UNIQUE(model_version, case_id, problem_category)
+        );
+
 CREATE TABLE badcases (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 badcase_id TEXT,
@@ -23,6 +59,16 @@ CREATE TABLE datasets (
                 updated_at TEXT
             );
 
+CREATE TABLE error_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            request_id TEXT,
+            source TEXT,
+            level TEXT,
+            message TEXT,
+            path TEXT,
+            created_at TEXT
+        );
+
 CREATE TABLE evaluations (
                 eval_id TEXT PRIMARY KEY,
                 dataset_id TEXT,
@@ -33,6 +79,18 @@ CREATE TABLE evaluations (
                 report_path TEXT,
                 created_at TEXT
             );
+
+CREATE TABLE inference_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            request_id TEXT,
+            domain TEXT,
+            model_name TEXT,
+            model_version TEXT,
+            latency_ms REAL,
+            status TEXT,
+            detail_json TEXT,
+            created_at TEXT
+        );
 
 CREATE TABLE models (
                 model_version TEXT PRIMARY KEY,
@@ -70,3 +128,17 @@ CREATE TABLE tasks (
                 created_at TEXT,
                 updated_at TEXT
             );
+
+CREATE INDEX idx_bct_cat ON badcase_tickets(problem_category);
+
+CREATE INDEX idx_bct_status ON badcase_tickets(status);
+
+CREATE INDEX idx_call_created ON api_call_logs(created_at);
+
+CREATE INDEX idx_call_path ON api_call_logs(path);
+
+CREATE INDEX idx_err_created ON error_logs(created_at);
+
+CREATE INDEX idx_inf_created ON inference_logs(created_at);
+
+CREATE INDEX idx_inf_domain ON inference_logs(domain);
