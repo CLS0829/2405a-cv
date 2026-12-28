@@ -1,0 +1,25 @@
+............................s........................................... [ 29%]
+........................................................................ [ 59%]
+........................................................................ [ 88%]
+............................                                             [100%]
+============================== warnings summary ===============================
+src\api\main.py:113
+  C:\Users\caolisheng\Desktop\工单\工单02\src\api\main.py:113: DeprecationWarning: 
+          on_event is deprecated, use lifespan dependencies instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Dependencies](https://fastapi.tiangolo.com/advanced/lifespan/).
+          
+    @app.on_event("startup")
+
+D:\Miniconda3\envs\yolo\Lib\site-packages\fastapi\applications.py:5037
+  D:\Miniconda3\envs\yolo\Lib\site-packages\fastapi\applications.py:5037: DeprecationWarning: 
+          on_event is deprecated, use lifespan dependencies instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Dependencies](https://fastapi.tiangolo.com/advanced/lifespan/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+243 passed, 1 skipped, 2 warnings in 112.26s (0:01:52)
